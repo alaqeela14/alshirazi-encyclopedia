@@ -37,6 +37,13 @@ jobs:
       - name: Generate platform files
         run: flutter create --platforms=android --project-name alshirazi_encyclopedia --org com.alaqeela .
 
+      - name: Inspect workspace
+        run: |
+          pwd
+          ls -la
+          find lib -type f | sort
+          cat pubspec.yaml | head -5
+
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings || true
 

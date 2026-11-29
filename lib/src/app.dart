@@ -129,6 +129,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   padding: EdgeInsets.zero,
                   children: [
                     _Header(downloaded: done, total: widget.catalog.volumes.length),
+                    const _DownloadNotice(),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
                       child: TextField(
@@ -196,6 +197,51 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   if (mounted) setState(() {});
                 },
               ),
+      ),
+    );
+  }
+}
+
+class _DownloadNotice extends StatelessWidget {
+  const _DownloadNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 14, 14, 2),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEAF2ED),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFCFE0D6)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline_rounded,
+              size: 20, color: Color(0xFF174B3A)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Text(
+                  'يجب تحميل الكتاب أولًا لتتمكّن من قراءته.',
+                  style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF174B3A),
+                      height: 1.5),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  'التحميل مطلوب في المرة الأولى فقط؛ بعدها يُحفظ الكتاب على جهازك ويُقرأ دون إنترنت.',
+                  style: TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.6),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

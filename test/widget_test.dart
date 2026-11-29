@@ -36,6 +36,22 @@ void main() {
     expect(find.text('121 مجلدًا'), findsOneWidget);
   });
 
+  testWidgets('shows the download notice on the library screen', (tester) async {
+    final catalog = CatalogService();
+    await catalog.load();
+
+    await tester.pumpWidget(MaterialApp(
+      home: LibraryScreen(catalog: catalog),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.'), findsOneWidget);
+    expect(
+      find.textContaining('المرة الأولى فقط'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('shows error state when catalog fails', (tester) async {
     final catalog = CatalogService(assetPath: 'assets/missing.json');
     await catalog.load();
@@ -60,5 +76,6 @@ void main() {
 
     expect(find.widgetWithText(FilledButton, 'تحميل الكتاب'), findsOneWidget);
     expect(find.text('لم يُحمَّل بعد'), findsOneWidget);
+    expect(find.text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.'), findsOneWidget);
   });
 }

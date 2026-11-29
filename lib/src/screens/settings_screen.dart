@@ -178,7 +178,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           'الملفات من إصدار fiqh-encyclopedia-v1.0',
                       children: const [
                         Text(
-                            'فهرس يضم 121 مجلدًا. الملفات تُحمَّل عند الطلب وتُحفظ على الجهاز للقراءة دون إنترنت.'),
+                            'فهرس يضم 121 مجلدًا. يجب تحميل الكتاب أولًا لتتمكّن من قراءته، والتحميل مطلوب في المرة الأولى فقط؛ بعدها يُحفظ على جهازك ويُقرأ دون إنترنت.'),
                       ],
                     ),
                   ),
@@ -196,7 +196,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
                     Text(
-                      'حجم الكتب كاملًا نحو 192 ميغابايت، لذلك لا تُضمَّن في التطبيق بل تُحمَّل عند الحاجة. يفضّل الاتصال بشبكة Wi-Fi عند تحميل عدة مجلدات.',
+                      'حجم الكتب كاملًا نحو 192 ميغابايت، لذلك لا تُضمَّن في التطبيق بل تُحمَّل عند الحاجة — التحميل مطلوب في المرة الأولى فقط. يُفضّل الاتصال بشبكة Wi-Fi عند تحميل عدة مجلدات.',
                       style: TextStyle(
                           fontSize: 13, color: Colors.black54, height: 1.7),
                     ),

@@ -37,7 +37,7 @@ class FiqhEncyclopediaApp extends StatelessWidget {
             side: const BorderSide(color: Color(0x14000000)),
           ),
         ),
-        ListTileThemeData(iconColor: _green),
+        listTileTheme: const ListTileThemeData(iconColor: _green),
       ),
       home: LibraryScreen(catalog: catalog),
     );

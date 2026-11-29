@@ -9,3 +9,8 @@ build/
 .vscode/
 android/.gradle/
 android/local.properties
+android/key.properties
+*.jks
+*.keystore
+.harness/
+.harness-tmp-test/

@@ -1,0 +1,64 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:alshirazi_encyclopedia/src/app.dart';
+import 'package:alshirazi_encyclopedia/src/models/volume.dart';
+import 'package:alshirazi_encyclopedia/src/screens/reader_screen.dart';
+import 'package:alshirazi_encyclopedia/src/services/catalog_service.dart';
+import 'package:alshirazi_encyclopedia/src/services/library_service.dart';
+
+Volume _v(int n, String title) => Volume(
+      number: n,
+      title: title,
+      url: 'https://example.test/Alfiqh.$n.pdf',
+      size: 1024,
+    );
+
+void main() {
+  testWidgets('lists volumes and filters by query', (tester) async {
+    final catalog = CatalogService();
+    await catalog.load();
+
+    await tester.pumpWidget(MaterialApp(
+      home: LibraryScreen(catalog: catalog),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('المكتبة الفقهية'), findsOneWidget);
+    expect(find.text('121 مجلدًا'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'الطهارة');
+    await tester.pumpAndSettle();
+    expect(find.text('15 مجلدًا'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
+    expect(find.text('121 مجلدًا'), findsOneWidget);
+  });
+
+  testWidgets('shows error state when catalog fails', (tester) async {
+    final catalog = CatalogService(assetPath: 'assets/missing.json');
+    await catalog.load();
+
+    await tester.pumpWidget(MaterialApp(
+      home: LibraryScreen(catalog: catalog),
+    ));
+    await tester.pump();
+
+    expect(find.text('تعذّر تحميل فهرس المجلدات'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'إعادة المحاولة'), findsOneWidget);
+  });
+
+  testWidgets('reader screen offers download then open', (tester) async {
+    final lib = LibraryService(baseDir: '.harness-tmp-test');
+    final volume = _v(3, 'كتاب الطهارة ج2');
+
+    await tester.pumpWidget(MaterialApp(
+      home: ReaderScreen(volume: volume, library: lib),
+    ));
+    await tester.pump();
+
+    expect(find.widgetWithText(FilledButton, 'تحميل الكتاب'), findsOneWidget);
+    expect(find.text('لم يُحمَّل بعد'), findsOneWidget);
+  });
+}

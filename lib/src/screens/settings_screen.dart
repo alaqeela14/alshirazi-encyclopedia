@@ -1,0 +1,221 @@
+import 'package:flutter/material.dart';
+
+import '../models/volume.dart';
+import '../services/catalog_service.dart';
+import '../services/library_service.dart';
+
+/// الإعدادات: مساحة التخزين، حذف الملفات، ومعلومات الإصدار.
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({
+    super.key,
+    required this.library,
+    required this.catalog,
+  });
+
+  final LibraryService library;
+  final CatalogService catalog;
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  int _used = 0;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final used = await widget.library.usedBytes();
+    if (!mounted) return;
+    setState(() => _used = used);
+  }
+
+  Future<void> _clearAll() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('حذف كل الملفات المحفوظة؟'),
+          content: const Text(
+              'سيُحذف كل ما حُمّل من الكتب داخل التطبيق. يمكنك إعادة تحميل أي مجلد لاحقًا.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('حذف'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _busy = true);
+    await widget.library.clearAll();
+    await _refresh();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم حذف الملفات المحفوظة')),
+    );
+  }
+
+  String get _usedLabel {
+    if (_used <= 0) return 'لا ملفات محفوظة';
+    if (_used < 1048576) return '${(_used / 1024).toStringAsFixed(0)} KB';
+    return '${(_used / 1048576).toStringAsFixed(1)} MB';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final downloaded = widget.catalog.volumes
+        .where((v) =>
+            widget.library.of(v.number).status == DownloadStatus.done)
+        .length;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('الإعدادات')),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('التخزين',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('$_usedLabel',
+                                  style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold)),
+                              const Text('المساحة المستخدمة',
+                                  style: TextStyle(
+                                      fontSize: 12, color: Colors.black54)),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('$downloaded',
+                                  style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold)),
+                              const Text('مجلد محفوظ',
+                                  style: TextStyle(
+                                      fontSize: 12, color: Colors.black54)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 26),
+                    Row(
+                      children: [
+                        const Icon(Icons.folder_outlined,
+                            size: 18, color: Colors.black54),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            widget.library.directory?.path ?? '—',
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.black54),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.delete_sweep_outlined),
+                    title: const Text('حذف كل الملفات المحفوظة'),
+                    subtitle: const Text('تحرير المساحة على الجهاز'),
+                    trailing: _busy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : null,
+                    onTap: _busy ? null : _clearAll,
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.info_outline),
+                    title: const Text('عن التطبيق'),
+                    subtitle: const Text(
+                        'موسوعة الفقه — سماحة السيد محمد الحسيني الشيرازي'),
+                    onTap: () => showAboutDialog(
+                      context: context,
+                      applicationName: 'موسوعة الفقه',
+                      applicationVersion: '1.0.0',
+                      applicationLegalese:
+                          'الملفات من إصدار fiqh-encyclopedia-v1.0',
+                      children: const [
+                        Text(
+                            'فهرس يضم 121 مجلدًا. الملفات تُحمَّل عند الطلب وتُحفظ على الجهاز للقراءة دون إنترنت.'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('ملاحظة',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    Text(
+                      'حجم الكتب كاملًا نحو 192 ميغابايت، لذلك لا تُضمَّن في التطبيق بل تُحمَّل عند الحاجة. يفضّل الاتصال بشبكة Wi-Fi عند تحميل عدة مجلدات.',
+                      style: TextStyle(
+                          fontSize: 13, color: Colors.black54, height: 1.7),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// عدد المجلدات المحفوظة، لأغراض العرض السريع.
+int countDownloaded(LibraryService lib, CatalogService cat) =>
+    cat.volumes
+        .where((v) => lib.of(v.number).status == DownloadStatus.done)
+        .length;
+
+/// نص الحجم، مُعاد استخدامه في الشاشات.
+String sizeLabel(Volume v) => v.readableSize;

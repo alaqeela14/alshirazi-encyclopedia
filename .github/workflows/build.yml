@@ -35,14 +35,10 @@ jobs:
         run: flutter pub get
 
       - name: Generate platform files
-        run: flutter create --platforms=android --project-name alshirazi_encyclopedia --org com.alaqeela .
+        run: flutter create --platforms=android --project-name alshirazi_encyclopedia --org com.alaqeela --no-pub .
 
-      - name: Inspect workspace
-        run: |
-          pwd
-          ls -la
-          find lib -type f | sort
-          cat pubspec.yaml | head -5
+      - name: Verify lib tree after generate
+        run: find lib -type f | sort
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings || true

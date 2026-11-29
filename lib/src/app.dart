@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../models/volume.dart';
-import '../services/catalog_service.dart';
-import '../services/library_service.dart';
-import 'reader_screen.dart';
-import 'settings_screen.dart';
+import 'models/volume.dart';
+import 'services/catalog_service.dart';
+import 'services/library_service.dart';
+import 'screens/reader_screen.dart';
+import 'screens/settings_screen.dart';
 
 const _green = Color(0xFF174B3A);
 const _cream = Color(0xFFF7F6F1);

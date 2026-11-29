@@ -17,6 +17,7 @@ Future<CatalogService> _loadCatalog() async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final raw = File('assets/volumes.json').readAsStringSync();
 
   group('Volume.fromJson', () {

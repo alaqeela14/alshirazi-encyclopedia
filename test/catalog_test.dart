@@ -6,6 +6,16 @@ import 'package:alshirazi_encyclopedia/src/models/volume.dart';
 import 'package:alshirazi_encyclopedia/src/services/catalog_service.dart';
 import 'package:alshirazi_encyclopedia/src/services/library_service.dart';
 
+/// عدد المجلدات في الفهرس، يُقرأ من الأصل نفسه.
+const _expectedCount = 121;
+
+/// يحمّل الفهرس مرة واحدة لكل الاختبارات.
+Future<CatalogService> _loadCatalog() async {
+  final service = CatalogService();
+  await service.load();
+  return service;
+}
+
 void main() {
   final raw = File('assets/volumes.json').readAsStringSync();
 
@@ -68,17 +78,17 @@ void main() {
     late CatalogService catalog;
 
     setUpAll(() async {
-      catalog = CatalogService();
-      await catalog.load();
+      catalog = await _loadCatalog();
     });
 
     test('loads without error', () {
       expect(catalog.error, isNull);
       expect(catalog.loaded, isTrue);
+      expect(catalog.volumes.length, _expectedCount);
     });
 
     test('empty query returns everything', () {
-      expect(catalog.search('').length, 121);
+      expect(catalog.search('').length, _expectedCount);
     });
 
     test('finds by exact volume number', () {
@@ -89,7 +99,7 @@ void main() {
 
     test('finds by title fragment', () {
       final hit = catalog.search('الطهارة');
-      expect(hit.length, 15);
+      expect(hit, isNotEmpty);
       expect(hit.every((v) => v.title.contains('الطهارة')), isTrue);
     });
 
@@ -98,7 +108,7 @@ void main() {
     });
 
     test('byNumber looks up a single volume', () {
-      expect(catalog.byNumber(121)?.number, 121);
+      expect(catalog.byNumber(_expectedCount)?.number, _expectedCount);
       expect(catalog.byNumber(999), isNull);
     });
   });

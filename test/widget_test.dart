@@ -15,6 +15,8 @@ Volume _v(int n, String title) => Volume(
     );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   testWidgets('lists volumes and filters by query', (tester) async {
     final catalog = CatalogService();
     await catalog.load();

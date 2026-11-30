@@ -29,8 +29,11 @@ void main() {
     // asynchronously and the refresh indicator may keep scheduled frames alive.
     await tester.pump();
 
-    // The app title is shown in both the app bar and the about section.
-    expect(find.text('موسوعة الفقه'), findsNWidgets(2));
+    // The app title appears once in the app bar; the duplicate header title was removed.
+    expect(find.text('موسوعة الفقه'), findsOneWidget);
+    expect(find.text('تحميل جميع الكتب'), findsOneWidget);
+    expect(find.text('جميع الحقوق محفوظة'), findsOneWidget);
+    expect(find.text('مؤسسة العقيلة الثقافية الخيرية'), findsOneWidget);
     expect(find.text('121 مجلدًا'), findsOneWidget);
     expect(find.text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.'), findsOneWidget);
     expect(find.textContaining('المرة الأولى فقط'), findsOneWidget);

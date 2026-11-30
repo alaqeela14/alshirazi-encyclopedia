@@ -29,7 +29,8 @@ void main() {
     // asynchronously and the refresh indicator may keep scheduled frames alive.
     await tester.pump();
 
-    expect(find.text('موسوعة الفقه'), findsOneWidget);
+    // The app title is shown in both the app bar and the about section.
+    expect(find.text('موسوعة الفقه'), findsNWidgets(2));
     expect(find.text('121 مجلدًا'), findsOneWidget);
     expect(find.text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.'), findsOneWidget);
     expect(find.textContaining('المرة الأولى فقط'), findsOneWidget);

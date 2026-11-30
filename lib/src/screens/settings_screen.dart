@@ -180,6 +180,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 18),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+                      child: Column(
+                        children: [
+                          Text(
+                            'جميع الحقوق محفوظة',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          Text(
+                            'مؤسسة العقيلة الثقافية الخيرية',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),

@@ -174,11 +174,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       context: context,
                       applicationName: 'موسوعة الفقه',
                       applicationVersion: '1.0.0',
-                      applicationLegalese:
-                          'الملفات من إصدار fiqh-encyclopedia-v1.0',
                       children: const [
                         Text(
-                            'فهرس يضم 121 مجلدًا. يجب تحميل الكتاب أولًا لتتمكّن من قراءته، والتحميل مطلوب في المرة الأولى فقط؛ بعدها يُحفظ على جهازك ويُقرأ دون إنترنت.'),
+                          'لسماحة المرجع الديني آية الله العظمى السيد محمد الحسيني الشيرازي (رحمه الله)، موسوعة فقهية استدلالية شاملة تضم أكثر من ١٢١ مجلداً، تتناول مختلف أبواب الفقه الإسلامي، من الاجتهاد والتقليد إلى الديات، إضافة إلى بحوث ودراسات في مجالات السياسة والاقتصاد والاجتماع والإدارة والحكم في الإسلام وغيرها. وتمتاز بسعة مباحثها وعمق استدلالاتها واهتمامها بمعالجة القضايا الفقهية المستحدثة.',
+                          textAlign: TextAlign.justify,
+                          style: TextStyle(height: 1.7),
+                        ),
+                        SizedBox(height: 12),
+                        Text(
+                          'وقد قامت مؤسسة العقيلة الثقافية الخيرية بإعداد هذا التطبيق؛ بهدف إتاحة الموسوعة للقراء والباحثين، وتيسير مطالعة كتبها والاستفادة من بحوثها العلمية.',
+                          textAlign: TextAlign.justify,
+                          style: TextStyle(height: 1.7),
+                        ),
+                        SizedBox(height: 14),
+                        Text(
+                          'إعداد وتطوير:\nمؤسسة العقيلة الثقافية الخيرية',
+                          style: TextStyle(
+                            height: 1.8,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        SizedBox(height: 10),
+                        Text(
+                          'للتواصل والاستفسار:\nالهاتف: 00967779018414\nالبريد الإلكتروني: alaqeelafoundation@gmail.com',
+                          textDirection: TextDirection.ltr,
+                          textAlign: TextAlign.left,
+                          style: TextStyle(height: 1.8),
+                        ),
                       ],
                     ),
                   ),

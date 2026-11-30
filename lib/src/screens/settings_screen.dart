@@ -284,7 +284,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                           textAlign: TextAlign.center,
                                           textDirection: TextDirection.rtl,
                                           text: TextSpan(
-                                            style: TextStyle(color: foreground, fontSize: 13, fontWeight: FontWeight.w700, height: 1.5),
+                                            style: TextStyle(color: foreground, fontSize: 15, fontWeight: FontWeight.w700, height: 1.5),
                                           children: const [
                                             TextSpan(text: 'إلى روح الحاج عبدالخالق محمد عياش '),
                                             TextSpan(text: '(رحمه الله)', style: TextStyle(fontSize: 9)),

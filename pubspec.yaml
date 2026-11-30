@@ -30,6 +30,6 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: "assets/app_icon.jpg"
+  image_path: "Al-Shirazi.jpg"
   adaptive_icon_background: "#06452F"
-  adaptive_icon_foreground: "assets/app_icon.jpg"
+  adaptive_icon_foreground: "Al-Shirazi.jpg"

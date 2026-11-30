@@ -188,7 +188,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   padding: EdgeInsets.zero,
                   children: [
                     const _Header(),
-                    const _DownloadNotice(),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
                       child: Row(children: [
@@ -278,43 +277,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
               )
             : _ErrorState(error: widget.catalog.error, onRetry: () async { await widget.catalog.load(); if (mounted) setState(() {}); }),
       ),
-    );
-  }
-}
-
-class _DownloadNotice extends StatefulWidget {
-  const _DownloadNotice();
-  @override
-  State<_DownloadNotice> createState() => _DownloadNoticeState();
-}
-class _DownloadNoticeState extends State<_DownloadNotice> {
-  bool _visible = true;
-  @override
-  Widget build(BuildContext context) {
-    if (!_visible) return const SizedBox.shrink();
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final fg = dark ? const Color(0xFFB8E0CC) : const Color(0xFF174B3A);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(14, 14, 14, 2),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(color: dark ? const Color(0xFF20382E) : const Color(0xFFEAF2ED), borderRadius: BorderRadius.circular(14), border: Border.all(color: dark ? const Color(0xFF365846) : const Color(0xFFCFE0D6))),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(Icons.info_outline_rounded, size: 18, color: fg),
-        const SizedBox(width: 8),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: fg, height: 1.5)),
-          const SizedBox(height: 3),
-          Text('التحميل مطلوب في المرة الأولى فقط؛ بعدها يُحفظ الكتاب على جهازك ويُقرأ دون إنترنت.', style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.5)),
-        ])),
-        IconButton(
-          tooltip: 'إخفاء الملاحظة',
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-          padding: EdgeInsets.zero,
-          icon: Icon(Icons.close, size: 17, color: fg),
-          onPressed: () => setState(() => _visible = false),
-        ),
-      ]),
     );
   }
 }

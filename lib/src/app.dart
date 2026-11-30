@@ -84,7 +84,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
   String _query = '';
   bool _downloadedOnly = false;
   bool _downloadingAll = false;
-  bool _sortAlphabetically = false;
 
   @override
   void initState() {
@@ -106,7 +105,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
   List<Volume> get _shown {
     var list = widget.catalog.search(_query);
     if (_downloadedOnly) list = list.where((v) => _library.of(v.number).status == DownloadStatus.done).toList();
-    if (_sortAlphabetically) list.sort((a, b) => a.title.compareTo(b.title));
     return list;
   }
 
@@ -229,7 +227,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           const SizedBox(width: 5),
                           FilterChip(
                             label: Text(
-                              _downloadingAll ? 'جارٍ التحميل…' : 'تحميل الكتب',
+                              _downloadingAll ? 'جارٍ التحميل…' : 'تحميل جميع الكتب',
                               style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -268,19 +266,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             selectedColor: _green,
                             labelStyle: TextStyle(color: _downloadedOnly ? Colors.white : Theme.of(context).colorScheme.onSurface),
                           ),
-                          PopupMenuButton<bool>(
-                            tooltip: 'ترتيب المجلدات',
-                            initialValue: _sortAlphabetically,
-                            padding: EdgeInsets.zero,
-                            iconSize: 19,
-                            constraints: const BoxConstraints.tightFor(width: 30, height: 40),
-                            onSelected: (v) => setState(() => _sortAlphabetically = v),
-                            icon: const Icon(Icons.tune_rounded),
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(value: false, child: Text('الترتيب حسب الرقم')),
-                              PopupMenuItem(value: true, child: Text('الترتيب حسب العنوان')),
-                            ],
-                          ),
+
                         ],
                       ),
                     ),

@@ -146,27 +146,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Text(
-                            'إهداء ثواب العمل',
-                            style: TextStyle(
-                              color: Theme.of(dialogContext).brightness == Brightness.dark
-                                  ? const Color(0xFFD8C39A)
-                                  : const Color(0xFF806331),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'يُهدى ثواب هذا العمل إلى روح الحاج عبدالخالق محمد عياش (رحمه الله)',
+                          RichText(
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Theme.of(dialogContext).brightness == Brightness.dark
-                                  ? const Color(0xFFE4EEE9)
-                                  : const Color(0xFF245B43),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              height: 1.65,
+                            textDirection: TextDirection.rtl,
+                            text: TextSpan(
+                              style: TextStyle(
+                                color: Theme.of(dialogContext).brightness == Brightness.dark
+                                    ? const Color(0xFFE4EEE9)
+                                    : const Color(0xFF245B43),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                height: 1.65,
+                              ),
+                              children: const [
+                                TextSpan(text: 'إلى روح الحاج عبدالخالق محمد عياش '),
+                                TextSpan(
+                                  text: '(رحمه الله)',
+                                  style: TextStyle(fontSize: 10),
+                                ),
+                              ],
                             ),
                           ),
                           const SizedBox(height: 8),

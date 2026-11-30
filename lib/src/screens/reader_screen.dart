@@ -158,13 +158,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 icon: const Icon(Icons.delete_outline),
                 label: const Text('إزالة الملف المحفوظ'),
               ),
-            const SizedBox(height: 26),
-            const SizedBox(height: 12),
-            const Text(
-              'يُقرأ الكتاب من داخل التطبيق. التحميل مطلوب في المرة الأولى فقط، وبعدها يبقى الكتاب محفوظًا على جهازك ويُقرأ دون إنترنت.',
-              style: TextStyle(
-                  fontSize: 12, color: Colors.black45, height: 1.6),
-            ),
+
           ],
         ),
       ),

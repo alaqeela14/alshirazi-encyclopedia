@@ -84,6 +84,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   String _query = '';
   bool _downloadedOnly = false;
   bool _downloadingAll = false;
+  double _fontScale = 1.0;
 
   @override
   void initState() {
@@ -152,10 +153,40 @@ class _LibraryScreenState extends State<LibraryScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          toolbarHeight: 70,
-          title: Image.asset('assets/fiqh_logo.webp', height: 58, width: 205, fit: BoxFit.contain),
+          toolbarHeight: 82,
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          title: Image.asset('assets/fiqh_logo.webp', height: 68, width: 220, fit: BoxFit.contain),
           elevation: 0,
           scrolledUnderElevation: 0,
+          flexibleSpace: Stack(
+            fit: StackFit.expand,
+            children: [
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: [Color(0xFF0B3B2D), Color(0xFF176247), Color(0xFF082D23)],
+                  ),
+                ),
+              ),
+              CustomPaint(painter: _HeaderPatternPainter()),
+            ],
+          ),
+          actions: [
+            PopupMenuButton<double>(
+              tooltip: 'تعديل حجم الخط',
+              icon: const Icon(Icons.text_fields_rounded, size: 25),
+              onSelected: (value) => setState(() => _fontScale = value),
+              itemBuilder: (context) => const [
+                PopupMenuItem(value: 0.9, child: Text('تصغير الخط')),
+                PopupMenuItem(value: 1.0, child: Text('الحجم الافتراضي')),
+                PopupMenuItem(value: 1.1, child: Text('تكبير الخط')),
+                PopupMenuItem(value: 1.2, child: Text('تكبير أكبر')),
+              ],
+            ),
+          ],
         ),
         bottomNavigationBar: NavigationBar(
           height: 64,
@@ -185,88 +216,70 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 child: ListView(
                   padding: EdgeInsets.zero,
                   children: [
-                    const _Header(),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: SizedBox(
-                              height: 42,
-                              child: TextField(
-                                onChanged: (v) => setState(() => _query = v),
-                                textInputAction: TextInputAction.search,
-                                style: const TextStyle(fontSize: 12.5),
-                                decoration: InputDecoration(
-                                  hintText: 'ابحث برقم المجلد أو عنوانه',
-                                  hintStyle: const TextStyle(fontSize: 11.5),
-                                  prefixIcon: const Icon(Icons.search, size: 19),
-                                  prefixIconConstraints: const BoxConstraints(minWidth: 34),
-                                  suffixIcon: _query.isEmpty
-                                      ? null
-                                      : IconButton(
-                                          tooltip: 'مسح',
-                                          icon: const Icon(Icons.close, size: 17),
-                                          onPressed: () => setState(() => _query = ''),
-                                          padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints.tightFor(width: 30, height: 36),
-                                        ),
-                                  filled: true,
-                                  fillColor: Theme.of(context).brightness == Brightness.dark
-                                      ? const Color(0xFF202B26)
-                                      : const Color(0xFFF0F2F0),
-                                  contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                    borderSide: BorderSide.none,
-                                  ),
-                                ),
-                              ),
-                            ),
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                      child: const _Header(),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                      child: TextField(
+                        onChanged: (v) => setState(() => _query = v),
+                        textInputAction: TextInputAction.search,
+                        style: TextStyle(fontSize: 13 * _fontScale),
+                        decoration: InputDecoration(
+                          hintText: 'ابحث عن مجلد أو عنوان...',
+                          hintStyle: TextStyle(fontSize: 12 * _fontScale),
+                          prefixIcon: const Icon(Icons.search_rounded, size: 22),
+                          suffixIcon: _query.isEmpty ? null : IconButton(
+                            tooltip: 'مسح',
+                            icon: const Icon(Icons.close, size: 18),
+                            onPressed: () => setState(() => _query = ''),
                           ),
-                          const SizedBox(width: 5),
+                          filled: true,
+                          fillColor: Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF202B26) : const Color(0xFFF0F2F0),
+                          contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide: BorderSide(color: Theme.of(context).brightness == Brightness.dark ? Colors.white12 : const Color(0xFFE4E9E5)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide: const BorderSide(color: _green, width: 1.4),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
                           FilterChip(
-                            label: Text(
-                              _downloadingAll ? 'جارٍ التحميل…' : 'تحميل جميع الكتب',
-                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            label: Text(_downloadingAll ? 'جارٍ التحميل…' : 'تحميل جميع الكتب',
+                              style: TextStyle(fontSize: 11 * _fontScale, fontWeight: FontWeight.w600)),
                             selected: false,
                             onSelected: _downloadingAll ? null : (_) => _downloadAll(),
                             showCheckmark: false,
                             visualDensity: VisualDensity.compact,
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
-                            labelPadding: const EdgeInsets.symmetric(horizontal: 2),
                             side: BorderSide(color: Colors.grey.shade400),
-                            backgroundColor: Theme.of(context).brightness == Brightness.dark
-                                ? const Color(0xFF1D2924)
-                                : Colors.white,
+                            backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1D2924) : Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                           ),
-                          const SizedBox(width: 4),
                           FilterChip(
-                            label: const Text(
-                              'الكتب المحمّلة',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            label: Text('الكتب المحمّلة',
+                              style: TextStyle(fontSize: 11 * _fontScale, fontWeight: FontWeight.w600)),
                             selected: _downloadedOnly,
                             onSelected: (v) => setState(() => _downloadedOnly = v),
                             showCheckmark: false,
                             visualDensity: VisualDensity.compact,
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
-                            labelPadding: const EdgeInsets.symmetric(horizontal: 2),
                             side: BorderSide(color: _downloadedOnly ? _green : Colors.grey.shade400),
-                            backgroundColor: Theme.of(context).brightness == Brightness.dark
-                                ? const Color(0xFF1D2924)
-                                : Colors.white,
+                            backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1D2924) : Colors.white,
                             selectedColor: _green,
                             labelStyle: TextStyle(color: _downloadedOnly ? Colors.white : Theme.of(context).colorScheme.onSurface),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                           ),
-
                         ],
                       ),
                     ),
@@ -276,14 +289,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         alignment: Alignment.centerRight,
                         child: Text(
                           '${shown.length} مجلدًا',
-                          style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          style: TextStyle(fontSize: 11 * _fontScale, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ),
                     ),
                     if (shown.isEmpty)
                       const Padding(padding: EdgeInsets.fromLTRB(24, 40, 24, 40), child: Center(child: Text('لا نتائج مطابقة')))
                     else
-                      ...shown.map((v) => _VolumeTile(volume: v, progress: _library.of(v.number), onTap: () => _open(v))),
+                      ...shown.map((v) => _VolumeTile(volume: v, progress: _library.of(v.number), onTap: () => _open(v), fontScale: _fontScale)),
                     const SizedBox(height: 18),
                     const SizedBox(height: 44),
                   ],
@@ -301,25 +314,32 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      margin: const EdgeInsets.fromLTRB(14, 12, 14, 2),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: dark ? Colors.white12 : const Color(0xFFE7ECE8)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.12 : 0.08), blurRadius: 18, offset: const Offset(0, 6))],
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_description, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5, height: 1.65)),
-      ]),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(Icons.menu_book_rounded, color: dark ? const Color(0xFFD7C27B) : const Color(0xFF9A8547), size: 28),
+          const SizedBox(width: 12),
+          Expanded(child: Text(_description, textAlign: TextAlign.right,
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13, height: 1.75, fontWeight: FontWeight.w500))),
+        ],
+      ),
     );
   }
 }
 
 class _VolumeTile extends StatelessWidget {
-  const _VolumeTile({required this.volume, required this.progress, required this.onTap});
+  const _VolumeTile({required this.volume, required this.progress, required this.onTap, required this.fontScale});
   final Volume volume;
   final DownloadProgress progress;
   final VoidCallback onTap;
+  final double fontScale;
 
   @override
   Widget build(BuildContext context) {
@@ -328,29 +348,40 @@ class _VolumeTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
       child: Card(
-        elevation: 0,
+        elevation: 3,
+        shadowColor: Colors.black.withValues(alpha: 0.10),
         margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(23)),
         child: ListTile(
           dense: false,
           minVerticalPadding: 9,
           contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 1),
           onTap: onTap,
           leading: CircleAvatar(
-            radius: 21,
-            backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF2B3932) : const Color(0xFFEDEFED),
-            foregroundColor: Theme.of(context).colorScheme.onSurface,
-            child: Text('${volume.number}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            radius: 24,
+            backgroundColor: Theme.of(context).brightness == Brightness.dark
+                ? const Color(0xFF315342)
+                : (volume.number % 3 == 0 ? const Color(0xFFB9A15B) : const Color(0xFF6D9E88)),
+            foregroundColor: Colors.white,
+            child: Text('${volume.number}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15 * fontScale)),
           ),
-          title: Text(volume.title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
+          title: Text(volume.title, style: TextStyle(fontSize: 16 * fontScale, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
           subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const SizedBox(height: 3),
-            Text('${progress.label}  •  ${volume.readableSize}', style: TextStyle(fontSize: 11, color: progress.status == DownloadStatus.failed ? Colors.red : muted)),
+            Text('${progress.label}  •  ${volume.readableSize}', style: TextStyle(fontSize: 11.5 * fontScale, color: progress.status == DownloadStatus.failed ? Colors.red : muted)),
             if (progress.isActive) ...[
               const SizedBox(height: 7),
               ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: progress.total > 0 ? progress.fraction : null, minHeight: 4)),
             ],
           ]),
-          trailing: Icon(done ? Icons.check_circle_rounded : Icons.download_rounded, color: _green, size: 23, semanticLabel: done ? 'كتاب محمّل' : 'تحميل الكتاب'),
+          trailing: CircleAvatar(
+            radius: 22,
+            backgroundColor: done ? const Color(0xFF6D9E88)
+                : (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF315342) : _green),
+            child: progress.isActive
+                ? const SizedBox(width: 19, height: 19, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : Icon(done ? Icons.check_rounded : Icons.download_rounded, color: Colors.white, size: 24, semanticLabel: done ? 'كتاب محمّل' : 'تحميل الكتاب'),
+          ),
         ),
       ),
     );
@@ -375,6 +406,22 @@ class _ErrorState extends StatelessWidget {
       ]),
     ));
   }
+}
+
+class _HeaderPatternPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0xFFD9C47D).withValues(alpha: 0.14)..style = PaintingStyle.stroke..strokeWidth = 0.8;
+    const gap = 34.0;
+    for (double x = -gap; x < size.width + gap; x += gap) {
+      for (double y = -gap; y < size.height + gap; y += gap) {
+        final path = Path()..moveTo(x, y - gap / 2)..lineTo(x + gap / 2, y)..lineTo(x, y + gap / 2)..lineTo(x - gap / 2, y)..close();
+        canvas.drawPath(path, paint);
+      }
+    }
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _SplashScreen extends StatefulWidget {

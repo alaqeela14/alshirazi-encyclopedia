@@ -22,7 +22,28 @@ class ReaderScreen extends StatefulWidget {
 
 class _ReaderScreenState extends State<ReaderScreen> {
   bool _busy = false;
+  bool _checkingLocalFile = true;
+  bool _hasLocalFile = false;
   String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkSavedFile();
+  }
+
+  Future<void> _checkSavedFile() async {
+    await widget.library.restore();
+    final file = await widget.library.localFile(widget.volume);
+    if (file != null) {
+      await widget.library.download(widget.volume);
+    }
+    if (!mounted) return;
+    setState(() {
+      _hasLocalFile = file != null;
+      _checkingLocalFile = false;
+    });
+  }
 
   DownloadProgress get _progress => widget.library.of(widget.volume.number);
 
@@ -57,13 +78,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Future<void> _remove() async {
     await widget.library.remove(widget.volume);
     if (!mounted) return;
-    setState(() => _message = 'تمت إزالة الملف المحفوظ.');
+    setState(() { _message = 'تمت إزالة الملف المحفوظ.'; _hasLocalFile = false; });
   }
 
   @override
   Widget build(BuildContext context) {
     final p = _progress;
-    final done = p.status == DownloadStatus.done;
+    final done = p.status == DownloadStatus.done || _hasLocalFile;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -85,7 +106,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
               style: const TextStyle(color: Colors.black54, fontSize: 13),
             ),
             const SizedBox(height: 22),
-            const _FirstTimeNotice(),
+            if (!done && !_checkingLocalFile) const _FirstTimeNotice(),
             if (p.isActive) ...[
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
@@ -126,7 +147,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
               ),
               const SizedBox(height: 14),
             ],
-            if (done)
+            if (_checkingLocalFile)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 18),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (done)
               FilledButton.icon(
                 onPressed: _busy ? null : _open,
                 icon: const Icon(Icons.menu_book_outlined),

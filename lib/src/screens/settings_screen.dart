@@ -146,6 +146,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
+                          Text(
+                            'إهداء ثواب هذا العمل',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Theme.of(dialogContext).brightness == Brightness.dark
+                                  ? const Color(0xFFE4EEE9)
+                                  : const Color(0xFF245B43),
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
                           RichText(
                             textAlign: TextAlign.center,
                             textDirection: TextDirection.rtl,

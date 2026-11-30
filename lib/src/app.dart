@@ -239,7 +239,7 @@ class _Header extends StatelessWidget {
       child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('موسوعة الفقه', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
         SizedBox(height: 10),
-        Text(_description, style: TextStyle(color: Color(0xFFE4EEE9), fontSize: 15, height: 1.8)),
+        Text(_description, style: TextStyle(color: Color(0xFFE4EEE9), fontSize: 16, height: 1.8)),
       ]),
     );
   }

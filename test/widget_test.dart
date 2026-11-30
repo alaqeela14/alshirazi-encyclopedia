@@ -29,7 +29,7 @@ void main() {
     // asynchronously and the refresh indicator may keep scheduled frames alive.
     await tester.pump();
 
-    expect(find.text('المكتبة الفقهية'), findsOneWidget);
+    expect(find.text('موسوعة الفقه'), findsOneWidget);
     expect(find.text('121 مجلدًا'), findsOneWidget);
     expect(find.text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.'), findsOneWidget);
     expect(find.textContaining('المرة الأولى فقط'), findsOneWidget);

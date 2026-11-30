@@ -189,72 +189,110 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   children: [
                     const _Header(),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                      child: Row(children: [
-                        Expanded(child: TextField(
-                          onChanged: (v) => setState(() => _query = v),
-                          textInputAction: TextInputAction.search,
-                          decoration: InputDecoration(
-                            hintText: 'ابحث برقم المجلد أو عنوانه',
-                            prefixIcon: const Icon(Icons.search, size: 21),
-                            suffixIcon: _query.isEmpty ? null : IconButton(tooltip: 'مسح', icon: const Icon(Icons.close), onPressed: () => setState(() => _query = '')),
-                            filled: true,
-                            fillColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF202B26) : const Color(0xFFF0F2F0),
-                            contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: SizedBox(
+                              height: 42,
+                              child: TextField(
+                                onChanged: (v) => setState(() => _query = v),
+                                textInputAction: TextInputAction.search,
+                                style: const TextStyle(fontSize: 12.5),
+                                decoration: InputDecoration(
+                                  hintText: 'ابحث برقم المجلد أو عنوانه',
+                                  hintStyle: const TextStyle(fontSize: 11.5),
+                                  prefixIcon: const Icon(Icons.search, size: 19),
+                                  prefixIconConstraints: const BoxConstraints(minWidth: 34),
+                                  suffixIcon: _query.isEmpty
+                                      ? null
+                                      : IconButton(
+                                          tooltip: 'مسح',
+                                          icon: const Icon(Icons.close, size: 17),
+                                          onPressed: () => setState(() => _query = ''),
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints.tightFor(width: 30, height: 36),
+                                        ),
+                                  filled: true,
+                                  fillColor: Theme.of(context).brightness == Brightness.dark
+                                      ? const Color(0xFF202B26)
+                                      : const Color(0xFFF0F2F0),
+                                  contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: BorderSide.none,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                        )),
-                        const SizedBox(width: 8),
-                        PopupMenuButton<bool>(
-                          tooltip: 'ترتيب المجلدات',
-                          initialValue: _sortAlphabetically,
-                          onSelected: (v) => setState(() => _sortAlphabetically = v),
-                          icon: const Icon(Icons.tune_rounded),
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(value: false, child: Text('الترتيب حسب الرقم')),
-                            PopupMenuItem(value: true, child: Text('الترتيب حسب العنوان')),
-                          ],
-                        ),
-                      ]),
+                          const SizedBox(width: 5),
+                          FilterChip(
+                            label: Text(
+                              _downloadingAll ? 'جارٍ التحميل…' : 'تحميل الكتب',
+                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            selected: false,
+                            onSelected: _downloadingAll ? null : (_) => _downloadAll(),
+                            showCheckmark: false,
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
+                            labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                            side: BorderSide(color: Colors.grey.shade400),
+                            backgroundColor: Theme.of(context).brightness == Brightness.dark
+                                ? const Color(0xFF1D2924)
+                                : Colors.white,
+                          ),
+                          const SizedBox(width: 4),
+                          FilterChip(
+                            label: const Text(
+                              'الكتب المحمّلة',
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            selected: _downloadedOnly,
+                            onSelected: (v) => setState(() => _downloadedOnly = v),
+                            showCheckmark: false,
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
+                            labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                            side: BorderSide(color: _downloadedOnly ? _green : Colors.grey.shade400),
+                            backgroundColor: Theme.of(context).brightness == Brightness.dark
+                                ? const Color(0xFF1D2924)
+                                : Colors.white,
+                            selectedColor: _green,
+                            labelStyle: TextStyle(color: _downloadedOnly ? Colors.white : Theme.of(context).colorScheme.onSurface),
+                          ),
+                          PopupMenuButton<bool>(
+                            tooltip: 'ترتيب المجلدات',
+                            initialValue: _sortAlphabetically,
+                            padding: EdgeInsets.zero,
+                            iconSize: 19,
+                            constraints: const BoxConstraints.tightFor(width: 30, height: 40),
+                            onSelected: (v) => setState(() => _sortAlphabetically = v),
+                            icon: const Icon(Icons.tune_rounded),
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: false, child: Text('الترتيب حسب الرقم')),
+                              PopupMenuItem(value: true, child: Text('الترتيب حسب العنوان')),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
-                      child: Row(children: [
-                        Text('${shown.length} مجلدًا', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                        const Spacer(),
-                        Wrap(
-                          spacing: 5,
-                          children: [
-                            FilterChip(
-                              label: Text(_downloadingAll ? 'جارٍ التحميل…' : 'تحميل جميع الكتب', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                              selected: false,
-                              onSelected: _downloadingAll ? null : (_) => _downloadAll(),
-                              showCheckmark: false,
-                              visualDensity: VisualDensity.compact,
-                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 0),
-                              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-                              side: BorderSide(color: Colors.grey.shade400),
-                              backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1D2924) : Colors.white,
-                              labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                            ),
-                            FilterChip(
-                              label: const Text('المحمّلة فقط', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                              selected: _downloadedOnly,
-                              onSelected: (v) => setState(() => _downloadedOnly = v),
-                              showCheckmark: false,
-                              visualDensity: VisualDensity.compact,
-                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 0),
-                              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-                              side: BorderSide(color: _downloadedOnly ? _green : Colors.grey.shade400),
-                              backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1D2924) : Colors.white,
-                              selectedColor: _green,
-                              labelStyle: TextStyle(color: _downloadedOnly ? Colors.white : Theme.of(context).colorScheme.onSurface),
-                            ),
-                          ],
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 5),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          '${shown.length} مجلدًا',
+                          style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
-                      ]),
+                      ),
                     ),
                     if (shown.isEmpty)
                       const Padding(padding: EdgeInsets.fromLTRB(24, 40, 24, 40), child: Center(child: Text('لا نتائج مطابقة')))

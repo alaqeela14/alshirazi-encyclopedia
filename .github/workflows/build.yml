@@ -37,6 +37,9 @@ jobs:
       - name: Generate platform files
         run: flutter create --platforms=android --project-name alshirazi_encyclopedia --org com.alaqeela --no-pub .
 
+      - name: Generate app launcher icons
+        run: dart run flutter_launcher_icons
+
       - name: Ensure Android internet permission
         run: |
           MANIFEST=android/app/src/main/AndroidManifest.xml

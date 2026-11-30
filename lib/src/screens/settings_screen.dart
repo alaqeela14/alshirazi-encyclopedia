@@ -80,153 +80,260 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
 
   void _showAbout(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    const green = Color(0xFF174D3B);
+    const gold = Color(0xFFB59A55);
+    final foreground = dark ? const Color(0xFFECE9DF) : const Color(0xFF20251F);
+    final panel = dark ? const Color(0xFF26352E) : const Color(0xFFF0EBDD);
+    final ivory = dark ? const Color(0xFF17251F) : const Color(0xFFFFFCF3);
+
     showDialog<void>(
       context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.black.withValues(alpha: 0.62),
       builder: (dialogContext) => Directionality(
         textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('عن التطبيق'),
-          content: ConstrainedBox(
+        child: Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+          child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(dialogContext).size.height * 0.68,
+              maxHeight: MediaQuery.of(dialogContext).size.height * 0.90,
+              maxWidth: 560,
             ),
-            child: SingleChildScrollView(
-              child: SelectionArea(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'لسماحة المرجع الديني آية الله العظمى السيد محمد الحسيني الشيرازي (رحمه الله)، موسوعة فقهية استدلالية شاملة تضم أكثر من ١٢١ مجلداً، تتناول مختلف أبواب الفقه الإسلامي، من الاجتهاد والتقليد إلى الديات، إضافة إلى بحوث ودراسات في مجالات السياسة والاقتصاد والاجتماع والإدارة والحكم في الإسلام وغيرها. وتمتاز بسعة مباحثها وعمق استدلالاتها واهتمامها بمعالجة القضايا الفقهية المستحدثة.',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(height: 1.7),
+            child: Container(
+              decoration: BoxDecoration(
+                color: ivory,
+                borderRadius: BorderRadius.circular(34),
+                border: Border.all(
+                  color: dark ? const Color(0xFF526C5C) : const Color(0xFFE4D9BD),
+                  width: 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.22),
+                    blurRadius: 28,
+                    offset: const Offset(0, 12),
+                  ),
+                ],
+              ),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(34),
+                        child: CustomPaint(painter: _AboutPatternPainter(dark: dark)),
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'وقد قامت مؤسسة العقيلة الثقافية الخيرية بإعداد هذا التطبيق؛ بهدف إتاحة الموسوعة للقراء والباحثين، وتيسير مطالعة كتبها والاستفادة من بحوثها العلمية.',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(height: 1.7),
-                    ),
-                    const SizedBox(height: 14),
-                    const Text(
-                      'إعداد وتطوير:\nمؤسسة العقيلة الثقافية الخيرية',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(height: 1.8, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text('للتواصل والاستفسار:', textAlign: TextAlign.right),
-                    const SizedBox(height: 4),
-                    const Text('الهاتف:', textAlign: TextAlign.right),
-                    const SelectableText(
-                      '00967779018414',
-                      textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.right,
-                    ),
-                    const SizedBox(height: 4),
-                    const Text('البريد الإلكتروني:', textAlign: TextAlign.right),
-                    const SelectableText(
-                      'alaqeelafoundation@gmail.com',
-                      textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.right,
-                    ),
-                    const SizedBox(height: 20),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                      decoration: BoxDecoration(
-                        color: Theme.of(dialogContext).brightness == Brightness.dark
-                            ? const Color(0xFF20382E)
-                            : const Color(0xFFF3F0E7),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: Theme.of(dialogContext).brightness == Brightness.dark
-                              ? const Color(0xFF365846)
-                              : const Color(0xFFD8C9A8),
+                  ),
+                  Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
+                        child: Row(
+                          children: [
+                            const Spacer(),
+                            Text(
+                              'عن التطبيق',
+                              style: TextStyle(
+                                color: dark ? const Color(0xFFE7D59C) : green,
+                                fontSize: 27,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const Spacer(),
+                            Material(
+                              color: dark ? const Color(0xFF34483D) : Colors.white,
+                              shape: const CircleBorder(),
+                              elevation: 2,
+                              child: IconButton(
+                                tooltip: 'إغلاق',
+                                onPressed: () => Navigator.pop(dialogContext),
+                                icon: Icon(Icons.close_rounded, color: foreground, size: 25),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Text(
-                            'إهداء ثواب هذا العمل',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Theme.of(dialogContext).brightness == Brightness.dark
-                                  ? const Color(0xFFE4EEE9)
-                                  : const Color(0xFF245B43),
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 34),
+                        child: Row(
+                          children: [
+                            const Expanded(child: Divider(color: gold, thickness: 1)),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              child: Icon(Icons.auto_awesome, color: gold, size: 17),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          RichText(
-                            textAlign: TextAlign.center,
-                            textDirection: TextDirection.rtl,
-                            text: TextSpan(
-                              style: TextStyle(
-                                color: Theme.of(dialogContext).brightness == Brightness.dark
-                                    ? const Color(0xFFE4EEE9)
-                                    : const Color(0xFF245B43),
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                height: 1.65,
-                              ),
-                              children: const [
-                                TextSpan(text: 'إلى روح الحاج عبدالخالق محمد عياش '),
-                                TextSpan(
-                                  text: '(رحمه الله)',
-                                  style: TextStyle(fontSize: 10),
+                            const Expanded(child: Divider(color: gold, thickness: 1)),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+                          child: SelectionArea(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                RichText(
+                                  textAlign: TextAlign.right,
+                                  text: TextSpan(
+                                    style: TextStyle(
+                                      color: foreground,
+                                      fontSize: 15.5,
+                                      height: 1.8,
+                                    ),
+                                    children: const [
+                                      TextSpan(text: 'لسماحة المرجع الديني آية الله العظمى '),
+                                      TextSpan(
+                                        text: 'السيد محمد الحسيني الشيرازي',
+                                        style: TextStyle(color: green, fontWeight: FontWeight.w800),
+                                      ),
+                                      TextSpan(
+                                        text: ' (رحمه الله)، موسوعة فقهية استدلالية شاملة تضم أكثر من ١٢١ مجلداً، تتناول مختلف أبواب الفقه الإسلامي، من الاجتهاد والتقليد إلى الديات، إضافة إلى بحوث ودراسات في مجالات السياسة والاقتصاد والاجتماع والإدارة والحكم في الإسلام وغيرها. وتمتاز بسعة مباحثها وعمق استدلالاتها واهتمامها بمعالجة القضايا الفقهية المستحدثة.',
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                Text(
+                                  'وقد قامت مؤسسة العقيلة الثقافية الخيرية بإعداد هذا التطبيق؛ بهدف إتاحة الموسوعة للقراء والباحثين، وتيسير مطالعة كتبها والاستفادة من بحوثها العلمية.',
+                                  textAlign: TextAlign.right,
+                                  style: TextStyle(color: foreground, fontSize: 15, height: 1.8),
+                                ),
+                                const SizedBox(height: 18),
+                                Container(
+                                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 17),
+                                  decoration: BoxDecoration(
+                                    color: panel,
+                                    borderRadius: BorderRadius.circular(25),
+                                    border: Border.all(
+                                      color: dark ? const Color(0xFF425A4B) : const Color(0xFFE8E0D0),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text('إعداد وتطوير:', style: TextStyle(color: foreground, fontSize: 15, fontWeight: FontWeight.w800)),
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        children: [
+                                          _AboutIcon(icon: Icons.menu_book_rounded, dark: dark),
+                                          const SizedBox(width: 10),
+                                          Expanded(child: Text('مؤسسة العقيلة الثقافية الخيرية', style: TextStyle(color: foreground, fontSize: 14.5, height: 1.5))),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 18),
+                                      Text('للتواصل والاستفسار:', style: TextStyle(color: foreground, fontSize: 15, fontWeight: FontWeight.w800)),
+                                      const SizedBox(height: 10),
+                                      Row(
+                                        children: [
+                                          _AboutIcon(icon: Icons.phone_rounded, dark: dark),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Align(
+                                              alignment: Alignment.centerRight,
+                                              child: SelectableText(
+                                                '00967779018414',
+                                                textDirection: TextDirection.ltr,
+                                                style: TextStyle(color: foreground, fontSize: 15, fontWeight: FontWeight.w700),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Row(
+                                        children: [
+                                          _AboutIcon(icon: Icons.email_rounded, dark: dark),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: SelectableText(
+                                              'alaqeelafoundation@gmail.com',
+                                              textDirection: TextDirection.ltr,
+                                              style: TextStyle(color: foreground, fontSize: 13.5, fontWeight: FontWeight.w700),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 17),
+                                  decoration: BoxDecoration(
+                                    color: dark ? const Color(0xFF3B3829) : const Color(0xFFF2E4BC),
+                                    borderRadius: BorderRadius.circular(22),
+                                    border: Border.all(color: dark ? const Color(0xFF806E42) : const Color(0xFFCBB477), width: 1.5),
+                                    boxShadow: [
+                                      BoxShadow(color: gold.withValues(alpha: 0.10), blurRadius: 8, offset: const Offset(0, 3)),
+                                    ],
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        'إهداء ثواب هذا العمل',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(color: dark ? const Color(0xFFF0DCA1) : const Color(0xFF6B5727), fontSize: 13, fontWeight: FontWeight.w800),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      RichText(
+                                        textAlign: TextAlign.center,
+                                        textDirection: TextDirection.rtl,
+                                        text: TextSpan(
+                                          style: TextStyle(color: foreground, fontSize: 15, fontWeight: FontWeight.w700, height: 1.7),
+                                          children: const [
+                                            TextSpan(text: 'إلى روح الحاج عبدالخالق محمد عياش '),
+                                            TextSpan(text: '(رحمه الله)', style: TextStyle(fontSize: 11)),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 7),
+                                      Text(
+                                        'إلى روحه، رحم الله من يقرأ سورة الفاتحة وسورة الإخلاص، مع الصلاة على محمد وآله (عليهم الصلاة والسلام).',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(color: foreground.withValues(alpha: 0.82), fontSize: 11.5, height: 1.65),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                Text(
+                                  'جميع الحقوق محفوظة\nمؤسسة العقيلة الثقافية الخيرية',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: foreground.withValues(alpha: 0.65), fontSize: 11.5, height: 1.7),
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'إلى روحه، رحم الله من يقرأ سورة الفاتحة وسورة الإخلاص، مع الصلاة على محمد وآله (عليهم الصلاة والسلام).',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
-                              fontSize: 10.5,
-                              height: 1.65,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-                      child: Column(
-                        children: [
-                          Text(
-                            'جميع الحقوق محفوظة',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 54,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: green,
+                              foregroundColor: const Color(0xFFE6D49A),
+                              elevation: 3,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                              textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                             ),
+                            onPressed: () => Navigator.pop(dialogContext),
+                            child: const Text('إغلاق'),
                           ),
-                          Text(
-                            'مؤسسة العقيلة الثقافية الخيرية',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('إغلاق'),
-            ),
-          ],
         ),
       ),
     );
@@ -349,6 +456,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
+}
+
+class _AboutIcon extends StatelessWidget {
+  const _AboutIcon({required this.icon, required this.dark});
+  final IconData icon;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: dark ? const Color(0xFF6C704B) : const Color(0xFFD8C58B),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: const Color(0xFF174D3B), size: 20),
+      );
+}
+
+class _AboutPatternPainter extends CustomPainter {
+  const _AboutPatternPainter({required this.dark});
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = (dark ? Colors.white : const Color(0xFFB8A875)).withValues(alpha: 0.055)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
+    const step = 30.0;
+    for (double x = 0; x < size.width; x += step) {
+      for (double y = 0; y < size.height; y += step) {
+        final path = Path()
+          ..moveTo(x, y - 10)
+          ..lineTo(x + 10, y)
+          ..lineTo(x, y + 10)
+          ..lineTo(x - 10, y)
+          ..close();
+        canvas.drawPath(path, paint);
+      }
+    }
+    canvas.drawCircle(Offset(size.width, 0), 105, paint);
+    canvas.drawCircle(Offset(0, size.height), 105, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AboutPatternPainter oldDelegate) => oldDelegate.dark != dark;
 }
 
 /// عدد المجلدات المحفوظة، لأغراض العرض السريع.

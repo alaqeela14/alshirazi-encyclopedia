@@ -161,7 +161,20 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       child: Row(children: [
                         Text('${shown.length} مجلدًا', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                         const Spacer(),
-                        FilterChip(label: const Text('المحمّلة فقط'), selected: _downloadedOnly, onSelected: (v) => setState(() => _downloadedOnly = v)),
+                        FilterChip(
+                          label: const Text('المحمّلة فقط', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                          selected: _downloadedOnly,
+                          onSelected: (v) => setState(() => _downloadedOnly = v),
+                          showCheckmark: false,
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 0),
+                          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                          side: BorderSide(color: _downloadedOnly ? _green : Colors.grey.shade400),
+                          backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1D2924) : Colors.white,
+                          selectedColor: _green,
+                          labelStyle: TextStyle(color: _downloadedOnly ? Colors.white : Theme.of(context).colorScheme.onSurface),
+                        ),
                       ]),
                     ),
                     if (shown.isEmpty)
@@ -178,10 +191,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 }
 
-class _DownloadNotice extends StatelessWidget {
+class _DownloadNotice extends StatefulWidget {
   const _DownloadNotice();
   @override
+  State<_DownloadNotice> createState() => _DownloadNoticeState();
+}
+class _DownloadNoticeState extends State<_DownloadNotice> {
+  bool _visible = true;
+  @override
   Widget build(BuildContext context) {
+    if (!_visible) return const SizedBox.shrink();
     final dark = Theme.of(context).brightness == Brightness.dark;
     final fg = dark ? const Color(0xFFB8E0CC) : const Color(0xFF174B3A);
     return Container(
@@ -189,13 +208,21 @@ class _DownloadNotice extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(color: dark ? const Color(0xFF20382E) : const Color(0xFFEAF2ED), borderRadius: BorderRadius.circular(14), border: Border.all(color: dark ? const Color(0xFF365846) : const Color(0xFFCFE0D6))),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(Icons.info_outline_rounded, size: 20, color: fg),
-        const SizedBox(width: 10),
+        Icon(Icons.info_outline_rounded, size: 18, color: fg),
+        const SizedBox(width: 8),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: fg, height: 1.5)),
+          Text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: fg, height: 1.5)),
           const SizedBox(height: 3),
-          Text('التحميل مطلوب في المرة الأولى فقط؛ بعدها يُحفظ الكتاب على جهازك ويُقرأ دون إنترنت.', style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.6)),
+          Text('التحميل مطلوب في المرة الأولى فقط؛ بعدها يُحفظ الكتاب على جهازك ويُقرأ دون إنترنت.', style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.5)),
         ])),
+        IconButton(
+          tooltip: 'إخفاء الملاحظة',
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+          padding: EdgeInsets.zero,
+          icon: Icon(Icons.close, size: 17, color: fg),
+          onPressed: () => setState(() => _visible = false),
+        ),
       ]),
     );
   }
@@ -212,7 +239,7 @@ class _Header extends StatelessWidget {
       child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('موسوعة الفقه', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
         SizedBox(height: 10),
-        Text(_description, style: TextStyle(color: Color(0xFFE4EEE9), fontSize: 13.5, height: 1.8)),
+        Text(_description, style: TextStyle(color: Color(0xFFE4EEE9), fontSize: 15, height: 1.8)),
       ]),
     );
   }
@@ -229,19 +256,22 @@ class _VolumeTile extends StatelessWidget {
     final done = progress.status == DownloadStatus.done;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
       child: Card(child: ListTile(
+        dense: true,
+        visualDensity: const VisualDensity(vertical: -2),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
         onTap: onTap,
         leading: CircleAvatar(backgroundColor: done ? _green : Theme.of(context).colorScheme.surfaceContainerHighest, foregroundColor: done ? Colors.white : Theme.of(context).colorScheme.onSurface, child: Text('${volume.number}', style: const TextStyle(fontWeight: FontWeight.bold))),
-        title: Text(volume.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        title: Text(volume.title, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Theme.of(context).brightness == Brightness.dark ? Colors.white : const Color(0xFF202923))),
         subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${volume.readableSize} • ${progress.label}', style: TextStyle(fontSize: 12, color: progress.status == DownloadStatus.failed ? Colors.red : muted)),
+          Text('${volume.readableSize} • ${progress.label}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.normal, color: progress.status == DownloadStatus.failed ? Colors.red : muted)),
           if (progress.isActive) ...[
             const SizedBox(height: 6),
             ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: progress.total > 0 ? progress.fraction : null, minHeight: 4)),
           ],
         ]),
-        trailing: Icon(done ? Icons.remove_done_outlined : Icons.chevron_left_outlined, color: done ? _green : muted, semanticLabel: done ? 'إزالة الملف المحفوظ' : 'فتح'),
+        trailing: Icon(done ? Icons.check_circle_outline_rounded : Icons.cloud_download_outlined, color: done ? _green : muted, semanticLabel: done ? 'كتاب محمّل' : 'كتاب غير محمّل'),
       )),
     );
   }

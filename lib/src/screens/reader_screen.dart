@@ -159,32 +159,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 label: const Text('إزالة الملف المحفوظ'),
               ),
             const SizedBox(height: 26),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('مصدر الملف',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 6),
-                    SelectableText(
-                      widget.volume.url,
-                      style: const TextStyle(fontSize: 12, color: Colors.black54),
-                    ),
-                    if (done && p.path != null) ...[
-                      const Divider(height: 22),
-                      const Text('المسار على الجهاز',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 6),
-                      SelectableText(p.path!,
-                          style: const TextStyle(
-                              fontSize: 12, color: Colors.black54)),
-                    ],
-                  ],
-                ),
-              ),
-            ),
             const SizedBox(height: 12),
             const Text(
               'يُقرأ الكتاب من داخل التطبيق. التحميل مطلوب في المرة الأولى فقط، وبعدها يبقى الكتاب محفوظًا على جهازك ويُقرأ دون إنترنت.',
@@ -228,14 +202,14 @@ class _PdfReaderScreenState extends State<_PdfReaderScreen> {
         appBar: AppBar(
           title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
-        backgroundColor: const Color(0xFFF1F0EC),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: PdfViewPinch(
           controller: _controller,
           scrollDirection: Axis.vertical,
         ),
         bottomNavigationBar: SafeArea(
           child: Container(
-            color: Colors.white,
+            color: Theme.of(context).cardColor,
             padding: const EdgeInsets.symmetric(vertical: 9),
             child: ValueListenableBuilder<int>(
               valueListenable: _controller.pageListenable,
@@ -244,7 +218,7 @@ class _PdfReaderScreenState extends State<_PdfReaderScreen> {
                     '${_controller.pagesCount == null ? '' : ' من ${_controller.pagesCount}'}',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                    color: Color(0xFF174B3A),
+                    color: Theme.of(context).colorScheme.primary,
                     fontWeight: FontWeight.w600),
               ),
             ),
@@ -265,14 +239,14 @@ class _FirstTimeNotice extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFEAF2ED),
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFCFE0D6)),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: const [
-          Icon(Icons.info_outline_rounded, size: 20, color: Color(0xFF174B3A)),
+          Icon(Icons.info_outline_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
           SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -289,7 +263,7 @@ class _FirstTimeNotice extends StatelessWidget {
                 SizedBox(height: 3),
                 Text(
                   'تحتاج إلى التحميل في المرة الأولى فقط. بعد ذلك يبقى الكتاب محفوظًا على جهازك ويُقرأ دون إنترنت.',
-                  style: TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.6),
+                  style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.6),
                 ),
               ],
             ),

@@ -333,8 +333,6 @@ class _Header extends StatelessWidget {
         border: Border.all(color: dark ? Colors.white12 : const Color(0xFFE7ECE8)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('موسوعة الفقه', style: TextStyle(color: _green, fontSize: 18, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 5),
         Text(_description, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5, height: 1.65)),
       ]),
     );

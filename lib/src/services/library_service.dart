@@ -125,7 +125,139 @@ class LibraryService extends ChangeNotifier {
   }
 
   int? _numberFromName(String name) {
-    final m = RegExp(r'^Alfiqh\.(\d+)\.pdf$').firstMatch(name);
+    final m = RegExp(r'^Alfiqh[._](\d+)\.pdf.firstMatch(name);
+    return m == null ? null : int.tryParse(m.group(1)!);
+  }
+
+  Future<void> _persistName(String name) async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getStringList(_prefsKey) ?? <String>[];
+    if (saved.contains(name)) return;
+    saved.add(name);
+    await prefs.setStringList(_prefsKey, saved);
+  }
+
+  Future<void> download(Volume volume) async {
+    final existing = await localFile(volume);
+    if (existing != null) {
+      final len = await existing.length();
+      _state[volume.number] = DownloadProgress(
+        status: DownloadStatus.done,
+        received: len,
+        total: len,
+        path: existing.path,
+      );
+      notifyListeners();
+      return;
+    }
+
+    _state[volume.number] = DownloadProgress(
+      status: DownloadStatus.downloading,
+      total: volume.size,
+    );
+    notifyListeners();
+
+    try {
+      final dir = await _ensureDir();
+      final target = File('${dir.path}${Platform.pathSeparator}${volume.fileName}');
+      final partial = File('${target.path}.part');
+
+      final response = await _client.send(http.Request('GET', Uri.parse(volume.url)));
+      if (response.statusCode != 200) {
+        final partialExists = await partial.exists();
+        if (partialExists) await partial.delete();
+        _state[volume.number] = DownloadProgress(
+          status: DownloadStatus.failed,
+          error: 'الخادم رد بالرمز ${response.statusCode}',
+        );
+        notifyListeners();
+        return;
+      }
+
+      final expected = response.contentLength ?? volume.size;
+      final sink = partial.openWrite();
+      var received = 0;
+      var lastTick = DateTime.now();
+      try {
+        await for (final chunk in response.stream) {
+          sink.add(chunk);
+          received += chunk.length;
+          final now = DateTime.now();
+          if (now.difference(lastTick).inMilliseconds > 120 || received >= expected) {
+            lastTick = now;
+            _state[volume.number] = DownloadProgress(
+              status: DownloadStatus.downloading,
+              received: received,
+              total: expected > 0 ? expected : received,
+            );
+            notifyListeners();
+          }
+        }
+        await sink.flush();
+        await sink.close();
+      } catch (_) {
+        await sink.close();
+        rethrow;
+      }
+
+      if (await partial.exists()) {
+        if (await target.exists()) await target.delete();
+        await partial.rename(target.path);
+      }
+      await _persistName(volume.fileName);
+
+      final len = await target.length();
+      _state[volume.number] = DownloadProgress(
+        status: DownloadStatus.done,
+        received: len,
+        total: len,
+        path: target.path,
+      );
+      notifyListeners();
+    } catch (e) {
+      _state[volume.number] = DownloadProgress(
+        status: DownloadStatus.failed,
+        received: 0,
+        total: volume.size,
+        error: e.toString(),
+      );
+      notifyListeners();
+    }
+  }
+
+  Future<void> remove(Volume volume) async {
+    final file = await localFile(volume);
+    if (file != null && await file.exists()) await file.delete();
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getStringList(_prefsKey) ?? <String>[];
+    saved.remove(volume.fileName);
+    await prefs.setStringList(_prefsKey, saved);
+    _state.remove(volume.number);
+    notifyListeners();
+  }
+
+  Future<void> clearAll() async {
+    final dir = await _ensureDir();
+    await for (final e in dir.list()) {
+      if (e is File) await e.delete();
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_prefsKey);
+    _state.clear();
+    notifyListeners();
+  }
+
+  /// إجمالي المساحة المستخدمة على الجهاز بالبايت.
+  Future<int> usedBytes() async {
+    final dir = await _ensureDir();
+    var total = 0;
+    await for (final e in dir.list()) {
+      if (e is File) total += await e.length();
+    }
+    return total;
+  }
+}
+).firstMatch(name);
     return m == null ? null : int.tryParse(m.group(1)!);
   }
 

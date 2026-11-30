@@ -82,6 +82,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   late final LibraryService _library;
   String _query = '';
   bool _downloadedOnly = false;
+  bool _downloadingAll = false;
 
   @override
   void initState() {
@@ -106,6 +107,38 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return list;
   }
 
+  Future<void> _downloadAll() async {
+    if (_downloadingAll) return;
+    final volumes = widget.catalog.volumes;
+    final totalBytes = volumes.fold<int>(0, (sum, v) => sum + v.size);
+    final totalMb = (totalBytes / (1024 * 1024)).toStringAsFixed(1);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تحميل جميع الكتب'),
+        content: Text('سيتم تحميل ${volumes.length} مجلدًا، بحجم إجمالي تقريبي $totalMb MB. تأكد من توفر مساحة كافية واتصال بالإنترنت.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('بدء التحميل')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _downloadingAll = true);
+    var completed = 0;
+    for (final volume in volumes) {
+      if (_library.of(volume.number).status != DownloadStatus.done) {
+        await _library.download(volume);
+      }
+      if (_library.of(volume.number).status == DownloadStatus.done) completed++;
+    }
+    if (!mounted) return;
+    setState(() => _downloadingAll = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('اكتمل تحميل $completed من ${volumes.length} مجلدًا.')),
+    );
+  }
+
   Future<void> _open(Volume volume) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReaderScreen(volume: volume, library: _library)));
     if (mounted) setState(() {});
@@ -119,6 +152,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('موسوعة الفقه'),
+          titlePadding: const EdgeInsets.only(top: 4),
           actions: [
             IconButton(
               tooltip: 'الإعدادات',
@@ -161,19 +195,37 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       child: Row(children: [
                         Text('${shown.length} مجلدًا', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                         const Spacer(),
-                        FilterChip(
-                          label: const Text('المحمّلة فقط', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                          selected: _downloadedOnly,
-                          onSelected: (v) => setState(() => _downloadedOnly = v),
-                          showCheckmark: false,
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 0),
-                          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-                          side: BorderSide(color: _downloadedOnly ? _green : Colors.grey.shade400),
-                          backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1D2924) : Colors.white,
-                          selectedColor: _green,
-                          labelStyle: TextStyle(color: _downloadedOnly ? Colors.white : Theme.of(context).colorScheme.onSurface),
+                        Wrap(
+                          spacing: 5,
+                          children: [
+                            FilterChip(
+                              label: Text(_downloadingAll ? 'جارٍ التحميل…' : 'تحميل جميع الكتب', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                              selected: false,
+                              onSelected: _downloadingAll ? null : (_) => _downloadAll(),
+                              showCheckmark: false,
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 0),
+                              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                              side: BorderSide(color: Colors.grey.shade400),
+                              backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1D2924) : Colors.white,
+                              labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                            ),
+                            FilterChip(
+                              label: const Text('المحمّلة فقط', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                              selected: _downloadedOnly,
+                              onSelected: (v) => setState(() => _downloadedOnly = v),
+                              showCheckmark: false,
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 0),
+                              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                              side: BorderSide(color: _downloadedOnly ? _green : Colors.grey.shade400),
+                              backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1D2924) : Colors.white,
+                              selectedColor: _green,
+                              labelStyle: TextStyle(color: _downloadedOnly ? Colors.white : Theme.of(context).colorScheme.onSurface),
+                            ),
+                          ],
                         ),
                       ]),
                     ),
@@ -181,7 +233,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       const Padding(padding: EdgeInsets.fromLTRB(24, 40, 24, 40), child: Center(child: Text('لا نتائج مطابقة')))
                     else
                       ...shown.map((v) => _VolumeTile(volume: v, progress: _library.of(v.number), onTap: () => _open(v))),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 18),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 22),
+                      child: Column(
+                        children: [
+                          Text('جميع الحقوق محفوظة', textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                          Text('مؤسسة العقيلة الثقافية الخيرية', textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               )
@@ -234,11 +297,9 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
+      padding: const EdgeInsets.fromLTRB(18, 32, 18, 20),
       decoration: const BoxDecoration(color: _green, borderRadius: BorderRadius.vertical(bottom: Radius.circular(22))),
       child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('موسوعة الفقه', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
-        SizedBox(height: 10),
         Text(_description, style: TextStyle(color: Color(0xFFE4EEE9), fontSize: 16, height: 1.8)),
       ]),
     );

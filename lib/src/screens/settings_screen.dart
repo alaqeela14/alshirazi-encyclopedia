@@ -185,7 +185,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       height: 1.8,
                                     ),
                                     children: const [
-                                      TextSpan(text: 'لسماحة المرجع الديني آية الله العظمى '),
+                                      TextSpan(text: 'موسوعة الفقه، لسماحة المرجع الديني آية الله العظمى '),
                                       TextSpan(
                                         text: 'السيد محمد الحسيني الشيرازي',
                                         style: TextStyle(color: green, fontWeight: FontWeight.w800),

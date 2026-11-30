@@ -17,41 +17,30 @@ Volume _v(int n, String title) => Volume(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('lists volumes and filters by query', (tester) async {
+  testWidgets('lists volumes, filters by query, and shows download notice',
+      (tester) async {
     final catalog = CatalogService();
     await catalog.load();
 
     await tester.pumpWidget(MaterialApp(
       home: LibraryScreen(catalog: catalog),
     ));
-    await tester.pumpAndSettle();
+    // Do not use pumpAndSettle here: the screen restores local library state
+    // asynchronously and the refresh indicator may keep scheduled frames alive.
+    await tester.pump();
 
     expect(find.text('المكتبة الفقهية'), findsOneWidget);
     expect(find.text('121 مجلدًا'), findsOneWidget);
+    expect(find.text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.'), findsOneWidget);
+    expect(find.textContaining('المرة الأولى فقط'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'الطهارة');
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('15 مجلدًا'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '');
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('121 مجلدًا'), findsOneWidget);
-  });
-
-  testWidgets('shows the download notice on the library screen', (tester) async {
-    final catalog = CatalogService();
-    await catalog.load();
-
-    await tester.pumpWidget(MaterialApp(
-      home: LibraryScreen(catalog: catalog),
-    ));
-    await tester.pumpAndSettle();
-
-    expect(find.text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.'), findsOneWidget);
-    expect(
-      find.textContaining('المرة الأولى فقط'),
-      findsOneWidget,
-    );
   });
 
   testWidgets('shows error state when catalog fails', (tester) async {
@@ -77,7 +66,8 @@ void main() {
     await tester.pump();
 
     expect(find.widgetWithText(FilledButton, 'تحميل الكتاب'), findsOneWidget);
-    expect(find.text('لم يُحمَّل بعد'), findsOneWidget);
+    // The status is rendered as part of the size/status sentence.
+    expect(find.textContaining('لم يُحمَّل بعد'), findsOneWidget);
     expect(find.text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.'), findsOneWidget);
   });
 }

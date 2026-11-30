@@ -125,7 +125,7 @@ class LibraryService extends ChangeNotifier {
   }
 
   int? _numberFromName(String name) {
-    final m = RegExp(r'^Alfiqh[._](\d+)\.pdf.firstMatch(name);
+    final m = RegExp(r'^Alfiqh[._](\d+)\.pdf').firstMatch(name);
     return m == null ? null : int.tryParse(m.group(1)!);
   }
 

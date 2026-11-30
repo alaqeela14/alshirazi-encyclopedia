@@ -40,6 +40,12 @@ jobs:
       - name: Generate app launcher icons
         run: dart run flutter_launcher_icons
 
+      - name: Set Arabic application name
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="[^"]*"/android:label="موسوعة الفقه"/' "$MANIFEST"
+          grep -n 'android:label' "$MANIFEST"
+
       - name: Ensure Android internet permission
         run: |
           MANIFEST=android/app/src/main/AndroidManifest.xml

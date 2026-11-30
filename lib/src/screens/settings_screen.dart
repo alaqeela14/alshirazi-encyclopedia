@@ -10,10 +10,14 @@ class SettingsScreen extends StatefulWidget {
     super.key,
     required this.library,
     required this.catalog,
+    required this.darkMode,
+    required this.onDarkModeChanged,
   });
 
   final LibraryService library;
   final CatalogService catalog;
+  final bool darkMode;
+  final ValueChanged<bool> onDarkModeChanged;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -88,6 +92,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Card(
+              child: SwitchListTile(
+                secondary: const Icon(Icons.dark_mode_outlined),
+                title: const Text('الوضع الليلي'),
+                subtitle: const Text('تفعيل المظهر الداكن للتطبيق'),
+                value: widget.darkMode,
+                onChanged: widget.onDarkModeChanged,
+              ),
+            ),
+            const SizedBox(height: 12),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),

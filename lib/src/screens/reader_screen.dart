@@ -159,32 +159,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 label: const Text('إزالة الملف المحفوظ'),
               ),
             const SizedBox(height: 26),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('مصدر الملف',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 6),
-                    SelectableText(
-                      widget.volume.url,
-                      style: const TextStyle(fontSize: 12, color: Colors.black54),
-                    ),
-                    if (done && p.path != null) ...[
-                      const Divider(height: 22),
-                      const Text('المسار على الجهاز',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 6),
-                      SelectableText(p.path!,
-                          style: const TextStyle(
-                              fontSize: 12, color: Colors.black54)),
-                    ],
-                  ],
-                ),
-              ),
-            ),
             const SizedBox(height: 12),
             const Text(
               'يُقرأ الكتاب من داخل التطبيق. التحميل مطلوب في المرة الأولى فقط، وبعدها يبقى الكتاب محفوظًا على جهازك ويُقرأ دون إنترنت.',
@@ -228,14 +202,14 @@ class _PdfReaderScreenState extends State<_PdfReaderScreen> {
         appBar: AppBar(
           title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
-        backgroundColor: const Color(0xFFF1F0EC),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: PdfViewPinch(
           controller: _controller,
           scrollDirection: Axis.vertical,
         ),
         bottomNavigationBar: SafeArea(
           child: Container(
-            color: Colors.white,
+            color: Theme.of(context).cardColor,
             padding: const EdgeInsets.symmetric(vertical: 9),
             child: ValueListenableBuilder<int>(
               valueListenable: _controller.pageListenable,
@@ -243,8 +217,8 @@ class _PdfReaderScreenState extends State<_PdfReaderScreen> {
                 'الصفحة $page'
                     '${_controller.pagesCount == null ? '' : ' من ${_controller.pagesCount}'}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                    color: Color(0xFF174B3A),
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
                     fontWeight: FontWeight.w600),
               ),
             ),
@@ -261,35 +235,32 @@ class _FirstTimeNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFEAF2ED),
+        color: colors.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFCFE0D6)),
+        border: Border.all(color: colors.outlineVariant),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: const [
-          Icon(Icons.info_outline_rounded, size: 20, color: Color(0xFF174B3A)),
-          SizedBox(width: 10),
+        children: [
+          Icon(Icons.info_outline_rounded, size: 20, color: colors.primary),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'يجب تحميل الكتاب أولًا لتتمكّن من قراءته.',
-                  style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF174B3A),
-                      height: 1.5),
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: colors.primary, height: 1.5),
                 ),
-                SizedBox(height: 3),
+                const SizedBox(height: 3),
                 Text(
                   'تحتاج إلى التحميل في المرة الأولى فقط. بعد ذلك يبقى الكتاب محفوظًا على جهازك ويُقرأ دون إنترنت.',
-                  style: TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.6),
+                  style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant, height: 1.6),
                 ),
               ],
             ),

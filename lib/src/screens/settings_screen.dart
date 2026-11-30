@@ -78,6 +78,136 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return '${(_used / 1048576).toStringAsFixed(1)} MB';
   }
 
+
+  void _showAbout(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('عن التطبيق'),
+          content: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(dialogContext).size.height * 0.68,
+            ),
+            child: SingleChildScrollView(
+              child: SelectionArea(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'لسماحة المرجع الديني آية الله العظمى السيد محمد الحسيني الشيرازي (رحمه الله)، موسوعة فقهية استدلالية شاملة تضم أكثر من ١٢١ مجلداً، تتناول مختلف أبواب الفقه الإسلامي، من الاجتهاد والتقليد إلى الديات، إضافة إلى بحوث ودراسات في مجالات السياسة والاقتصاد والاجتماع والإدارة والحكم في الإسلام وغيرها. وتمتاز بسعة مباحثها وعمق استدلالاتها واهتمامها بمعالجة القضايا الفقهية المستحدثة.',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(height: 1.7),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'وقد قامت مؤسسة العقيلة الثقافية الخيرية بإعداد هذا التطبيق؛ بهدف إتاحة الموسوعة للقراء والباحثين، وتيسير مطالعة كتبها والاستفادة من بحوثها العلمية.',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(height: 1.7),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'إعداد وتطوير:\nمؤسسة العقيلة الثقافية الخيرية',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(height: 1.8, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text('للتواصل والاستفسار:', textAlign: TextAlign.right),
+                    const SizedBox(height: 4),
+                    const Text('الهاتف:', textAlign: TextAlign.right),
+                    const SelectableText(
+                      '00967779018414',
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.right,
+                    ),
+                    const SizedBox(height: 4),
+                    const Text('البريد الإلكتروني:', textAlign: TextAlign.right),
+                    const SelectableText(
+                      'alaqeelafoundation@gmail.com',
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.right,
+                    ),
+                    const SizedBox(height: 20),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                      decoration: BoxDecoration(
+                        color: Theme.of(dialogContext).brightness == Brightness.dark
+                            ? const Color(0xFF20382E)
+                            : const Color(0xFFF3F0E7),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: Theme.of(dialogContext).brightness == Brightness.dark
+                              ? const Color(0xFF365846)
+                              : const Color(0xFFD8C9A8),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(
+                            'إهداء ثواب العمل',
+                            style: TextStyle(
+                              color: Theme.of(dialogContext).brightness == Brightness.dark
+                                  ? const Color(0xFFD8C39A)
+                                  : const Color(0xFF806331),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'يُهدى ثواب هذا العمل إلى روح الحاج عبدالخالق محمد عياش (رحمه الله)',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Theme.of(dialogContext).brightness == Brightness.dark
+                                  ? const Color(0xFFE4EEE9)
+                                  : const Color(0xFF245B43),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              height: 1.65,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'إلى روحه، رحم الله من يقرأ سورة الفاتحة وسورة الإخلاص، مع الصلاة على محمد وآله (عليهم الصلاة والسلام).',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                              fontSize: 10.5,
+                              height: 1.65,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('إغلاق'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                showLicensePage(
+                  context: context,
+                  applicationName: 'موسوعة الفقه',
+                );
+              },
+              child: const Text('عرض التراخيص'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final downloaded = widget.catalog.volumes
@@ -184,94 +314,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: const Text('عن التطبيق'),
                     subtitle: const Text(
                         'موسوعة الفقه — سماحة السيد محمد الحسيني الشيرازي'),
-                    onTap: () => showAboutDialog(
-                      context: context,
-                      applicationName: 'موسوعة الفقه',
-                      applicationVersion: '1.0.0',
-                      children: [
-                        Text(
-                          'لسماحة المرجع الديني آية الله العظمى السيد محمد الحسيني الشيرازي (رحمه الله)، موسوعة فقهية استدلالية شاملة تضم أكثر من ١٢١ مجلداً، تتناول مختلف أبواب الفقه الإسلامي، من الاجتهاد والتقليد إلى الديات، إضافة إلى بحوث ودراسات في مجالات السياسة والاقتصاد والاجتماع والإدارة والحكم في الإسلام وغيرها. وتمتاز بسعة مباحثها وعمق استدلالاتها واهتمامها بمعالجة القضايا الفقهية المستحدثة.',
-                          textAlign: TextAlign.justify,
-                          style: TextStyle(height: 1.7),
-                        ),
-                        SizedBox(height: 12),
-                        Text(
-                          'وقد قامت مؤسسة العقيلة الثقافية الخيرية بإعداد هذا التطبيق؛ بهدف إتاحة الموسوعة للقراء والباحثين، وتيسير مطالعة كتبها والاستفادة من بحوثها العلمية.',
-                          textAlign: TextAlign.justify,
-                          style: TextStyle(height: 1.7),
-                        ),
-                        SizedBox(height: 14),
-                        Text(
-                          'إعداد وتطوير:\nمؤسسة العقيلة الثقافية الخيرية',
-                          style: TextStyle(
-                            height: 1.8,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        SizedBox(height: 10),
-                        Text(
-                          'للتواصل والاستفسار:\nالهاتف: 00967779018414\nالبريد الإلكتروني: alaqeelafoundation@gmail.com',
-                          textDirection: TextDirection.ltr,
-                          textAlign: TextAlign.left,
-                          style: TextStyle(height: 1.8),
-                        ),
-
-                        SizedBox(height: 22),
-                        Container(
-                          width: double.infinity,
-                          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).brightness == Brightness.dark
-                                ? Color(0xFF20382E)
-                                : Color(0xFFF3F0E7),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: Theme.of(context).brightness == Brightness.dark
-                                  ? Color(0xFF365846)
-                                  : Color(0xFFD8C9A8),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Text(
-                                'إهداء ثواب العمل',
-                                style: TextStyle(
-                                  color: Theme.of(context).brightness == Brightness.dark
-                                      ? Color(0xFFD8C39A)
-                                      : Color(0xFF806331),
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              SizedBox(height: 10),
-                              Text(
-                                'يُهدى ثواب هذا العمل إلى روح الحاج عبدالخالق محمد عياش (رحمه الله)',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Theme.of(context).brightness == Brightness.dark
-                                      ? Color(0xFFE4EEE9)
-                                      : Color(0xFF245B43),
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  height: 1.8,
-                                ),
-                              ),
-                              SizedBox(height: 10),
-                              Text(
-                                'إلى روحه، رحم الله من يقرأ سورة الفاتحة وسورة الإخلاص، مع الصلاة على محمد وآله (عليهم الصلاة والسلام).',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                  fontSize: 12,
-                                  height: 1.8,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                    onTap: () => _showAbout(context),
                   ),
                 ],
               ),

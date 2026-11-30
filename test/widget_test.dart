@@ -17,7 +17,7 @@ Volume _v(int n, String title) => Volume(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('lists volumes, filters by query, and shows download notice',
+  testWidgets('lists volumes and filters by query',
       (tester) async {
     final catalog = CatalogService();
     await catalog.load();
@@ -40,8 +40,7 @@ void main() {
     );
     expect(find.text('تحميل جميع الكتب'), findsOneWidget);
     expect(find.text('121 مجلدًا'), findsOneWidget);
-    expect(find.text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.'), findsOneWidget);
-    expect(find.textContaining('المرة الأولى فقط'), findsOneWidget);
+    expect(find.text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'الطهارة');
     await tester.pump();

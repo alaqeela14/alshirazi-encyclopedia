@@ -215,44 +215,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.stretch,
                                     children: [
-                                      Text('إعداد وتطوير:', style: TextStyle(color: foreground, fontSize: 15, fontWeight: FontWeight.w800)),
-                                      const SizedBox(height: 6),
+                                      Text('إعداد وتطوير:', style: TextStyle(color: foreground, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                                      const SizedBox(height: 5),
                                       Row(
                                         children: [
                                           _AboutIcon(icon: Icons.menu_book_rounded, dark: dark),
-                                          const SizedBox(width: 10),
-                                          Expanded(child: Text('مؤسسة العقيلة الثقافية الخيرية', style: TextStyle(color: foreground, fontSize: 14.5, height: 1.5))),
+                                          const SizedBox(width: 8),
+                                          Expanded(child: Text('مؤسسة العقيلة الثقافية الخيرية', style: TextStyle(color: foreground, fontSize: 12.5, height: 1.4))),
                                         ],
                                       ),
-                                      const SizedBox(height: 18),
-                                      Text('للتواصل والاستفسار:', style: TextStyle(color: foreground, fontSize: 15, fontWeight: FontWeight.w800)),
-                                      const SizedBox(height: 10),
+                                      const SizedBox(height: 12),
                                       Row(
                                         children: [
                                           _AboutIcon(icon: Icons.phone_rounded, dark: dark),
-                                          const SizedBox(width: 10),
+                                          const SizedBox(width: 8),
                                           Expanded(
                                             child: Align(
                                               alignment: Alignment.centerRight,
                                               child: SelectableText(
                                                 '00967779018414',
                                                 textDirection: TextDirection.ltr,
-                                                style: TextStyle(color: foreground, fontSize: 15, fontWeight: FontWeight.w700),
+                                                style: TextStyle(color: foreground, fontSize: 12, fontWeight: FontWeight.w700),
                                               ),
                                             ),
                                           ),
                                         ],
                                       ),
-                                      const SizedBox(height: 12),
+                                      const SizedBox(height: 9),
                                       Row(
                                         children: [
                                           _AboutIcon(icon: Icons.email_rounded, dark: dark),
-                                          const SizedBox(width: 10),
+                                          const SizedBox(width: 8),
                                           Expanded(
                                             child: SelectableText(
                                               'alaqeelafoundation@gmail.com',
                                               textDirection: TextDirection.ltr,
-                                              style: TextStyle(color: foreground, fontSize: 13.5, fontWeight: FontWeight.w700),
+                                              style: TextStyle(color: foreground, fontSize: 11.5, fontWeight: FontWeight.w700),
                                             ),
                                           ),
                                         ],
@@ -279,15 +277,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         style: TextStyle(color: dark ? const Color(0xFFF0DCA1) : const Color(0xFF6B5727), fontSize: 13, fontWeight: FontWeight.w800),
                                       ),
                                       const SizedBox(height: 8),
-                                      RichText(
-                                        textAlign: TextAlign.center,
-                                        textDirection: TextDirection.rtl,
-                                        text: TextSpan(
-                                          style: TextStyle(color: foreground, fontSize: 15, fontWeight: FontWeight.w700, height: 1.7),
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: RichText(
+                                          softWrap: false,
+                                          textAlign: TextAlign.center,
+                                          textDirection: TextDirection.rtl,
+                                          text: TextSpan(
+                                            style: TextStyle(color: foreground, fontSize: 13, fontWeight: FontWeight.w700, height: 1.5),
                                           children: const [
                                             TextSpan(text: 'إلى روح الحاج عبدالخالق محمد عياش '),
-                                            TextSpan(text: '(رحمه الله)', style: TextStyle(fontSize: 11)),
-                                          ],
+                                            TextSpan(text: '(رحمه الله)', style: TextStyle(fontSize: 9)),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(height: 7),
@@ -465,13 +467,13 @@ class _AboutIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 38,
-        height: 38,
+        width: 30,
+        height: 30,
         decoration: BoxDecoration(
           color: dark ? const Color(0xFF6C704B) : const Color(0xFFD8C58B),
           shape: BoxShape.circle,
         ),
-        child: Icon(icon, color: const Color(0xFF174D3B), size: 20),
+        child: Icon(icon, color: const Color(0xFF174D3B), size: 16),
       );
 }
 

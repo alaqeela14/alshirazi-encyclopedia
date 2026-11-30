@@ -346,14 +346,14 @@ class _VolumeTile extends StatelessWidget {
           contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 1),
           onTap: onTap,
           leading: CircleAvatar(
-            radius: 25,
+            radius: 20,
             backgroundColor: Theme.of(context).brightness == Brightness.dark
                 ? const Color(0xFF303B36)
                 : const Color(0xFFEEF0ED),
             foregroundColor: Theme.of(context).brightness == Brightness.dark
                 ? Colors.white
                 : const Color(0xFF20251F),
-            child: Text('${volume.number}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+            child: Text('${volume.number}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
           ),
           title: Text(volume.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
           subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -365,22 +365,22 @@ class _VolumeTile extends StatelessWidget {
             ],
           ]),
           trailing: SizedBox(
-            width: 48,
+            width: 40,
             child: Center(
               child: progress.isActive
                   ? const SizedBox(
-                      width: 21,
-                      height: 21,
+                      width: 17,
+                      height: 17,
                       child: CircularProgressIndicator(strokeWidth: 2, color: _green),
                     )
                   : done
                       ? CircleAvatar(
-                          radius: 18,
+                          radius: 13,
                           backgroundColor: _green,
                           child: const Icon(
                             Icons.check_rounded,
                             color: Colors.white,
-                            size: 27,
+                            size: 18,
                             semanticLabel: 'كتاب محمّل',
                           ),
                         )

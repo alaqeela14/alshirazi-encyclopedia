@@ -59,7 +59,8 @@ void main() {
       expect(list.map((v) => v.number).toSet().length, 121);
       expect(list.map((v) => v.url).toSet().length, 121);
       for (final v in list) {
-        expect(v.url, endsWith('Alfiqh.${v.number}.pdf'));
+        final separator = v.number >= 95 ? '_' : '.';
+        expect(v.url, endsWith('Alfiqh$separator${v.number}.pdf'));
         expect(v.size, greaterThan(0));
         expect(v.title, isNotEmpty);
       }

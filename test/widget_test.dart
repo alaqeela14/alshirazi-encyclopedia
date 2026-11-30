@@ -32,8 +32,6 @@ void main() {
     // The app title appears once in the app bar; the duplicate header title was removed.
     expect(find.text('موسوعة الفقه'), findsOneWidget);
     expect(find.text('تحميل جميع الكتب'), findsOneWidget);
-    expect(find.text('جميع الحقوق محفوظة'), findsOneWidget);
-    expect(find.text('مؤسسة العقيلة الثقافية الخيرية'), findsOneWidget);
     expect(find.text('121 مجلدًا'), findsOneWidget);
     expect(find.text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.'), findsOneWidget);
     expect(find.textContaining('المرة الأولى فقط'), findsOneWidget);
@@ -45,6 +43,17 @@ void main() {
     await tester.enterText(find.byType(TextField), '');
     await tester.pump();
     expect(find.text('121 مجلدًا'), findsOneWidget);
+
+    // The footer is intentionally below all 121 volumes, so scroll to it
+    // before asserting that it is present in the lazily-built ListView.
+    await tester.scrollUntilVisible(
+      find.text('جميع الحقوق محفوظة'),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
+    expect(find.text('جميع الحقوق محفوظة'), findsOneWidget);
+    expect(find.text('مؤسسة العقيلة الثقافية الخيرية'), findsOneWidget);
   });
 
   testWidgets('shows error state when catalog fails', (tester) async {

@@ -26,6 +26,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/volumes.json
+    - assets/fiqh_logo.webp
 
 flutter_launcher_icons:
   android: true

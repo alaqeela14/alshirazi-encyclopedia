@@ -215,6 +215,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           textAlign: TextAlign.left,
                           style: TextStyle(height: 1.8),
                         ),
+
+                        SizedBox(height: 22),
+                        Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? Color(0xFF20382E)
+                                : Color(0xFFF3F0E7),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: Theme.of(context).brightness == Brightness.dark
+                                  ? Color(0xFF365846)
+                                  : Color(0xFFD8C9A8),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Text(
+                                'إهداء ثواب العمل',
+                                style: TextStyle(
+                                  color: Theme.of(context).brightness == Brightness.dark
+                                      ? Color(0xFFD8C39A)
+                                      : Color(0xFF806331),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              SizedBox(height: 10),
+                              Text(
+                                'يُهدى ثواب هذا العمل إلى روح الحاج عبدالخالق محمد عياش (رحمه الله)',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Theme.of(context).brightness == Brightness.dark
+                                      ? Color(0xFFE4EEE9)
+                                      : Color(0xFF245B43),
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  height: 1.8,
+                                ),
+                              ),
+                              SizedBox(height: 10),
+                              Text(
+                                'إلى روحه، رحم الله من يقرأ سورة الفاتحة وسورة الإخلاص، مع الصلاة على محمد وآله (عليهم الصلاة والسلام).',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  fontSize: 12,
+                                  height: 1.8,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),

@@ -23,7 +23,7 @@ void main() {
     await catalog.load();
 
     await tester.pumpWidget(MaterialApp(
-      home: LibraryScreen(catalog: catalog),
+      home: LibraryScreen(catalog: catalog, darkMode: false, onDarkModeChanged: (_) {}),
     ));
     // Do not use pumpAndSettle here: the screen restores local library state
     // asynchronously and the refresh indicator may keep scheduled frames alive.
@@ -48,7 +48,7 @@ void main() {
     await catalog.load();
 
     await tester.pumpWidget(MaterialApp(
-      home: LibraryScreen(catalog: catalog),
+      home: LibraryScreen(catalog: catalog, darkMode: false, onDarkModeChanged: (_) {}),
     ));
     await tester.pump();
 

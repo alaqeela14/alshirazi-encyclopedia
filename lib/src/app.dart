@@ -317,15 +317,8 @@ class _Header extends StatelessWidget {
         border: Border.all(color: dark ? Colors.white12 : const Color(0xFFE7ECE8)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.12 : 0.08), blurRadius: 18, offset: const Offset(0, 6))],
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Icon(Icons.menu_book_rounded, color: dark ? const Color(0xFFD7C27B) : const Color(0xFF9A8547), size: 28),
-          const SizedBox(width: 12),
-          Expanded(child: Text(_description, textAlign: TextAlign.right,
-            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13, height: 1.75, fontWeight: FontWeight.w500))),
-        ],
-      ),
+      child: Text(_description, textAlign: TextAlign.right,
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13, height: 1.75, fontWeight: FontWeight.w500)),
     );
   }
 }

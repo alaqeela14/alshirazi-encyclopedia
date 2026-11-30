@@ -38,7 +38,7 @@ void main() {
           (widget.image as AssetImage).assetName == 'assets/fiqh_logo.webp'),
       findsOneWidget,
     );
-    expect(find.text('تحميل جميع الكتب'), findsOneWidget);
+    expect(find.text('تحميل الكتب'), findsOneWidget);
     expect(find.text('121 مجلدًا'), findsOneWidget);
     expect(find.text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.'), findsNothing);
 
@@ -82,7 +82,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: ReaderScreen(volume: volume, library: lib),
     ));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.widgetWithText(FilledButton, 'تحميل الكتاب'), findsOneWidget);
     // The status is rendered as part of the size/status sentence.

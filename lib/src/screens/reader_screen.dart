@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:pdfx/pdfx.dart';
 
 import '../models/volume.dart';
 import '../services/library_service.dart';
 
-/// شاشة المجلد: تحميل الملف ثم فتحه في قارئ PDF الخارجي.
+/// شاشة المجلد: تحميل الملف ثم قراءته داخل التطبيق نفسه.
 class ReaderScreen extends StatefulWidget {
   const ReaderScreen({
     super.key,
@@ -44,16 +44,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   Future<void> _open() async {
     final file = await widget.library.localFile(widget.volume);
+    if (!mounted) return;
     if (file == null) {
       setState(() => _message = 'الملف غير موجود على الجهاز.');
       return;
     }
-    final uri = Uri.file(file.path);
-    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!ok) {
-      setState(() => _message =
-          'تعذّر فتح الملف. ثبّت تطبيقًا لقراءة PDF ثم أعد المحاولة.');
-    }
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => _PdfReaderScreen(file: file, title: widget.volume.title),
+    ));
   }
 
   Future<void> _remove() async {
@@ -132,7 +130,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
               FilledButton.icon(
                 onPressed: _busy ? null : _open,
                 icon: const Icon(Icons.menu_book_outlined),
-                label: const Text('فتح الكتاب'),
+                label: const Text('قراءة الكتاب'),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
@@ -180,20 +178,77 @@ class _ReaderScreenState extends State<ReaderScreen> {
                           style: TextStyle(fontWeight: FontWeight.bold)),
                       const SizedBox(height: 6),
                       SelectableText(p.path!,
-                          style:
-                              const TextStyle(fontSize: 12, color: Colors.black54)),
+                          style: const TextStyle(
+                              fontSize: 12, color: Colors.black54)),
                     ],
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 12),
-            Text(
-              'يُفتح الكتاب في تطبيق قارئ PDF المثبّت على جهازك. التحميل مطلوب في المرة الأولى فقط، وبعدها يُقرأ الكتاب دون إنترنت.',
+            const Text(
+              'يُقرأ الكتاب من داخل التطبيق. التحميل مطلوب في المرة الأولى فقط، وبعدها يبقى الكتاب محفوظًا على جهازك ويُقرأ دون إنترنت.',
               style: TextStyle(
                   fontSize: 12, color: Colors.black45, height: 1.6),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// قارئ PDF مدمج داخل التطبيق، مع تقليب الصفحات والتكبير باللمس.
+class _PdfReaderScreen extends StatefulWidget {
+  const _PdfReaderScreen({required this.file, required this.title});
+
+  final File file;
+  final String title;
+
+  @override
+  State<_PdfReaderScreen> createState() => _PdfReaderScreenState();
+}
+
+class _PdfReaderScreenState extends State<_PdfReaderScreen> {
+  late final PdfControllerPinch _controller = PdfControllerPinch(
+    document: PdfDocument.openFile(widget.file.path),
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        backgroundColor: const Color(0xFFF1F0EC),
+        body: PdfViewPinch(
+          controller: _controller,
+          scrollDirection: Axis.vertical,
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Container(
+            color: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            child: ValueListenableBuilder<int>(
+              valueListenable: _controller.pageListenable,
+              builder: (context, page, _) => Text(
+                'الصفحة $page'
+                    '${_controller.pagesCount == null ? '' : ' من ${_controller.pagesCount}'}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    color: Color(0xFF174B3A),
+                    fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -244,6 +299,3 @@ class _FirstTimeNotice extends StatelessWidget {
     );
   }
 }
-
-/// تحويل مسار الملف إلى معالج قابل للفتح إن لزم.
-String fileUri(File file) => Uri.file(file.path).toString();

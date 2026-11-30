@@ -37,6 +37,13 @@ jobs:
       - name: Generate platform files
         run: flutter create --platforms=android --project-name alshirazi_encyclopedia --org com.alaqeela --no-pub .
 
+      - name: Ensure Android internet permission
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' "$MANIFEST" || \
+            sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
+          grep -n 'INTERNET\|<application' "$MANIFEST"
+
       - name: Verify lib tree after generate
         run: find lib -type f | sort
 

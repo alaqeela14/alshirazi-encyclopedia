@@ -332,24 +332,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('ملاحظة',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    Text(
-                      'حجم الكتب كاملًا نحو 192 ميغابايت، لذلك لا تُضمَّن في التطبيق بل تُحمَّل عند الحاجة — التحميل مطلوب في المرة الأولى فقط. يُفضّل الاتصال بشبكة Wi-Fi عند تحميل عدة مجلدات.',
-                      style: TextStyle(
-                          fontSize: 10.5, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.6),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           ],
         ),
       ),

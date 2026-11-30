@@ -29,8 +29,15 @@ void main() {
     // asynchronously and the refresh indicator may keep scheduled frames alive.
     await tester.pump();
 
-    // The app title appears once in the app bar; the duplicate header title was removed.
-    expect(find.text('موسوعة الفقه'), findsOneWidget);
+    // The Arabic title is now part of the logo image in the app bar,
+    // so verify the logo asset instead of looking for a duplicate text title.
+    expect(
+      find.byWidgetPredicate((widget) =>
+          widget is Image &&
+          widget.image is AssetImage &&
+          (widget.image as AssetImage).assetName == 'assets/fiqh_logo.webp'),
+      findsOneWidget,
+    );
     expect(find.text('تحميل جميع الكتب'), findsOneWidget);
     expect(find.text('121 مجلدًا'), findsOneWidget);
     expect(find.text('يجب تحميل الكتاب أولًا لتتمكّن من قراءته.'), findsOneWidget);

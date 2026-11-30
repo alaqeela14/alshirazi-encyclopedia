@@ -151,8 +151,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('موسوعة الفقه'),
-          titlePadding: const EdgeInsets.only(top: 4),
+          title: Transform.translate(
+            offset: const Offset(0, 3),
+            child: const Text('موسوعة الفقه'),
+          ),
           actions: [
             IconButton(
               tooltip: 'الإعدادات',

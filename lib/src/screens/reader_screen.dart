@@ -217,7 +217,7 @@ class _PdfReaderScreenState extends State<_PdfReaderScreen> {
                 'الصفحة $page'
                     '${_controller.pagesCount == null ? '' : ' من ${_controller.pagesCount}'}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                     color: Theme.of(context).colorScheme.primary,
                     fontWeight: FontWeight.w600),
               ),
@@ -235,35 +235,32 @@ class _FirstTimeNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        color: colors.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        border: Border.all(color: colors.outlineVariant),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: const [
-          Icon(Icons.info_outline_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
-          SizedBox(width: 10),
+        children: [
+          Icon(Icons.info_outline_rounded, size: 20, color: colors.primary),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'يجب تحميل الكتاب أولًا لتتمكّن من قراءته.',
-                  style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF174B3A),
-                      height: 1.5),
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: colors.primary, height: 1.5),
                 ),
-                SizedBox(height: 3),
+                const SizedBox(height: 3),
                 Text(
                   'تحتاج إلى التحميل في المرة الأولى فقط. بعد ذلك يبقى الكتاب محفوظًا على جهازك ويُقرأ دون إنترنت.',
-                  style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.6),
+                  style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant, height: 1.6),
                 ),
               ],
             ),

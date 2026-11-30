@@ -285,17 +285,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     else
                       ...shown.map((v) => _VolumeTile(volume: v, progress: _library.of(v.number), onTap: () => _open(v))),
                     const SizedBox(height: 18),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 22),
-                      child: Column(
-                        children: [
-                          Text('جميع الحقوق محفوظة', textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                          Text('مؤسسة العقيلة الثقافية الخيرية', textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                        ],
-                      ),
-                    ),
+                    const SizedBox(height: 44),
                   ],
                 ),
               )

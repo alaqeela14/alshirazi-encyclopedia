@@ -346,12 +346,14 @@ class _VolumeTile extends StatelessWidget {
           contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 1),
           onTap: onTap,
           leading: CircleAvatar(
-            radius: 24,
+            radius: 25,
             backgroundColor: Theme.of(context).brightness == Brightness.dark
-                ? const Color(0xFF315342)
-                : (volume.number % 3 == 0 ? const Color(0xFFB9A15B) : const Color(0xFF6D9E88)),
-            foregroundColor: Colors.white,
-            child: Text('${volume.number}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                ? const Color(0xFF303B36)
+                : const Color(0xFFEEF0ED),
+            foregroundColor: Theme.of(context).brightness == Brightness.dark
+                ? Colors.white
+                : const Color(0xFF20251F),
+            child: Text('${volume.number}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
           ),
           title: Text(volume.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
           subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -362,13 +364,33 @@ class _VolumeTile extends StatelessWidget {
               ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: progress.total > 0 ? progress.fraction : null, minHeight: 4)),
             ],
           ]),
-          trailing: CircleAvatar(
-            radius: 22,
-            backgroundColor: done ? const Color(0xFF6D9E88)
-                : (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF315342) : _green),
-            child: progress.isActive
-                ? const SizedBox(width: 19, height: 19, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : Icon(done ? Icons.check_rounded : Icons.download_rounded, color: Colors.white, size: 24, semanticLabel: done ? 'كتاب محمّل' : 'تحميل الكتاب'),
+          trailing: SizedBox(
+            width: 48,
+            child: Center(
+              child: progress.isActive
+                  ? const SizedBox(
+                      width: 21,
+                      height: 21,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: _green),
+                    )
+                  : done
+                      ? CircleAvatar(
+                          radius: 18,
+                          backgroundColor: _green,
+                          child: const Icon(
+                            Icons.check_rounded,
+                            color: Colors.white,
+                            size: 27,
+                            semanticLabel: 'كتاب محمّل',
+                          ),
+                        )
+                      : const Icon(
+                          Icons.download_rounded,
+                          color: _green,
+                          size: 35,
+                          semanticLabel: 'تحميل الكتاب',
+                        ),
+            ),
           ),
         ),
       ),

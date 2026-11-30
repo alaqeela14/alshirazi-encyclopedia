@@ -173,19 +173,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
               CustomPaint(painter: _HeaderPatternPainter()),
             ],
           ),
-          actions: [
-            PopupMenuButton<double>(
-              tooltip: 'تعديل حجم الخط',
-              icon: const Icon(Icons.text_fields_rounded, size: 25),
-              onSelected: (value) => setState(() => _fontScale = value),
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: 0.9, child: Text('تصغير الخط')),
-                PopupMenuItem(value: 1.0, child: Text('الحجم الافتراضي')),
-                PopupMenuItem(value: 1.1, child: Text('تكبير الخط')),
-                PopupMenuItem(value: 1.2, child: Text('تكبير أكبر')),
-              ],
-            ),
-          ],
         ),
         bottomNavigationBar: NavigationBar(
           height: 64,
@@ -305,7 +292,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     if (shown.isEmpty)
                       const Padding(padding: EdgeInsets.fromLTRB(24, 40, 24, 40), child: Center(child: Text('لا نتائج مطابقة')))
                     else
-                      ...shown.map((v) => _VolumeTile(volume: v, progress: _library.of(v.number), onTap: () => _open(v), fontScale: 1.0)),
+                      ...shown.map((v) => _VolumeTile(volume: v, progress: _library.of(v.number), onTap: () => _open(v))),
                     const SizedBox(height: 18),
                     const SizedBox(height: 44),
                   ],
@@ -344,11 +331,10 @@ class _Header extends StatelessWidget {
 }
 
 class _VolumeTile extends StatelessWidget {
-  const _VolumeTile({required this.volume, required this.progress, required this.onTap, required this.fontScale});
+  const _VolumeTile({required this.volume, required this.progress, required this.onTap});
   final Volume volume;
   final DownloadProgress progress;
   final VoidCallback onTap;
-  final double fontScale;
 
   @override
   Widget build(BuildContext context) {

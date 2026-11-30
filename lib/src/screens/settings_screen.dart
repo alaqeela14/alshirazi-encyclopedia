@@ -289,7 +289,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Text(
                       'حجم الكتب كاملًا نحو 192 ميغابايت، لذلك لا تُضمَّن في التطبيق بل تُحمَّل عند الحاجة — التحميل مطلوب في المرة الأولى فقط. يُفضّل الاتصال بشبكة Wi-Fi عند تحميل عدة مجلدات.',
                       style: TextStyle(
-                          fontSize: 13, color: Colors.black54, height: 1.7),
+                          fontSize: 10.5, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.6),
                     ),
                   ],
                 ),

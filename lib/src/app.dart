@@ -8,7 +8,8 @@ import 'screens/reader_screen.dart';
 import 'screens/settings_screen.dart';
 
 const _green = Color(0xFF174B3A);
-const _cream = Color(0xFFF7F6F1);
+const _cream = Color(0xFFF8F9F7);
+const _softGreen = Color(0xFFEAF1EC);
 const _description = 'موسوعة فقهية استدلالية لسماحة آية الله العظمى السيد محمد الحسيني الشيرازي (قدس سره)، تضم أكثر من ١٢١ مجلداً، أعدّتها مؤسسة العقيلة لتيسير مطالعة كتبها والاستفادة من بحوثها.';
 
 class FiqhEncyclopediaApp extends StatefulWidget {
@@ -63,7 +64,7 @@ class _FiqhEncyclopediaAppState extends State<FiqhEncyclopediaApp> {
         appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF102F26), foregroundColor: Colors.white, centerTitle: true),
         cardTheme: CardThemeData(color: const Color(0xFF1D2924), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0x22FFFFFF)))),
       ),
-      home: LibraryScreen(catalog: widget.catalog, darkMode: dark, onDarkModeChanged: _setDarkMode),
+      home: _SplashScreen(child: LibraryScreen(catalog: widget.catalog, darkMode: dark, onDarkModeChanged: _setDarkMode)),
     );
   }
 }
@@ -83,6 +84,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   String _query = '';
   bool _downloadedOnly = false;
   bool _downloadingAll = false;
+  bool _sortAlphabetically = false;
 
   @override
   void initState() {
@@ -104,6 +106,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   List<Volume> get _shown {
     var list = widget.catalog.search(_query);
     if (_downloadedOnly) list = list.where((v) => _library.of(v.number).status == DownloadStatus.done).toList();
+    if (_sortAlphabetically) list.sort((a, b) => a.title.compareTo(b.title));
     return list;
   }
 
@@ -151,22 +154,31 @@ class _LibraryScreenState extends State<LibraryScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: Transform.translate(
-            offset: const Offset(0, 3),
-            child: const Text('موسوعة الفقه'),
-          ),
-          actions: [
-            IconButton(
-              tooltip: 'الإعدادات',
-              icon: const Icon(Icons.settings_outlined),
-              onPressed: () async {
-                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsScreen(
-                  library: _library, catalog: widget.catalog,
-                  darkMode: widget.darkMode, onDarkModeChanged: widget.onDarkModeChanged,
-                )));
-                if (mounted) setState(() {});
-              },
-            ),
+          toolbarHeight: 70,
+          title: Image.asset('assets/fiqh_logo.webp', height: 58, width: 205, fit: BoxFit.contain),
+          elevation: 0,
+          scrolledUnderElevation: 0,
+        ),
+        bottomNavigationBar: NavigationBar(
+          height: 64,
+          backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF17231E) : Colors.white,
+          indicatorColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF294638) : _softGreen,
+          selectedIndex: _downloadedOnly ? 1 : 0,
+          onDestinationSelected: (index) async {
+            if (index == 0) setState(() => _downloadedOnly = false);
+            if (index == 1) setState(() => _downloadedOnly = true);
+            if (index == 2) {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsScreen(
+                library: _library, catalog: widget.catalog,
+                darkMode: widget.darkMode, onDarkModeChanged: widget.onDarkModeChanged,
+              )));
+              if (mounted) setState(() {});
+            }
+          },
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'الرئيسية'),
+            NavigationDestination(icon: Icon(Icons.download_outlined), selectedIcon: Icon(Icons.download_done_rounded), label: 'المحمّلة'),
+            NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings_rounded), label: 'الإعدادات'),
           ],
         ),
         body: widget.catalog.loaded
@@ -178,19 +190,33 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     const _Header(),
                     const _DownloadNotice(),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                      child: TextField(
-                        onChanged: (v) => setState(() => _query = v),
-                        textInputAction: TextInputAction.search,
-                        decoration: InputDecoration(
-                          hintText: 'ابحث برقم المجلد أو عنوانه',
-                          prefixIcon: const Icon(Icons.search),
-                          suffixIcon: _query.isEmpty ? null : IconButton(tooltip: 'مسح', icon: const Icon(Icons.close), onPressed: () => setState(() => _query = '')),
-                          filled: true,
-                          fillColor: Theme.of(context).cardColor,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                      child: Row(children: [
+                        Expanded(child: TextField(
+                          onChanged: (v) => setState(() => _query = v),
+                          textInputAction: TextInputAction.search,
+                          decoration: InputDecoration(
+                            hintText: 'ابحث برقم المجلد أو عنوانه',
+                            prefixIcon: const Icon(Icons.search, size: 21),
+                            suffixIcon: _query.isEmpty ? null : IconButton(tooltip: 'مسح', icon: const Icon(Icons.close), onPressed: () => setState(() => _query = '')),
+                            filled: true,
+                            fillColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF202B26) : const Color(0xFFF0F2F0),
+                            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                          ),
+                        )),
+                        const SizedBox(width: 8),
+                        PopupMenuButton<bool>(
+                          tooltip: 'ترتيب المجلدات',
+                          initialValue: _sortAlphabetically,
+                          onSelected: (v) => setState(() => _sortAlphabetically = v),
+                          icon: const Icon(Icons.tune_rounded),
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: false, child: Text('الترتيب حسب الرقم')),
+                            PopupMenuItem(value: true, child: Text('الترتيب حسب العنوان')),
+                          ],
                         ),
-                      ),
+                      ]),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
@@ -297,12 +323,19 @@ class _Header extends StatelessWidget {
   const _Header();
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 32, 18, 20),
-      decoration: const BoxDecoration(color: _green, borderRadius: BorderRadius.vertical(bottom: Radius.circular(22))),
-      child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_description, style: TextStyle(color: Color(0xFFE4EEE9), fontSize: 16, height: 1.8)),
+      margin: const EdgeInsets.fromLTRB(14, 12, 14, 2),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: dark ? Colors.white12 : const Color(0xFFE7ECE8)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('موسوعة الفقه', style: TextStyle(color: _green, fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 5),
+        Text(_description, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5, height: 1.65)),
       ]),
     );
   }
@@ -319,23 +352,33 @@ class _VolumeTile extends StatelessWidget {
     final done = progress.status == DownloadStatus.done;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
-      child: Card(child: ListTile(
-        dense: true,
-        visualDensity: const VisualDensity(vertical: -2),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-        onTap: onTap,
-        leading: CircleAvatar(backgroundColor: done ? _green : Theme.of(context).colorScheme.surfaceContainerHighest, foregroundColor: done ? Colors.white : Theme.of(context).colorScheme.onSurface, child: Text('${volume.number}', style: const TextStyle(fontWeight: FontWeight.bold))),
-        title: Text(volume.title, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Theme.of(context).brightness == Brightness.dark ? Colors.white : const Color(0xFF202923))),
-        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${volume.readableSize} • ${progress.label}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.normal, color: progress.status == DownloadStatus.failed ? Colors.red : muted)),
-          if (progress.isActive) ...[
-            const SizedBox(height: 6),
-            ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: progress.total > 0 ? progress.fraction : null, minHeight: 4)),
-          ],
-        ]),
-        trailing: Icon(done ? Icons.check_circle_outline_rounded : Icons.cloud_download_outlined, color: done ? _green : muted, semanticLabel: done ? 'كتاب محمّل' : 'كتاب غير محمّل'),
-      )),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+      child: Card(
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        child: ListTile(
+          dense: false,
+          minVerticalPadding: 9,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 1),
+          onTap: onTap,
+          leading: CircleAvatar(
+            radius: 21,
+            backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF2B3932) : const Color(0xFFEDEFED),
+            foregroundColor: Theme.of(context).colorScheme.onSurface,
+            child: Text('${volume.number}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+          ),
+          title: Text(volume.title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
+          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const SizedBox(height: 3),
+            Text('${progress.label}  •  ${volume.readableSize}', style: TextStyle(fontSize: 11, color: progress.status == DownloadStatus.failed ? Colors.red : muted)),
+            if (progress.isActive) ...[
+              const SizedBox(height: 7),
+              ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: progress.total > 0 ? progress.fraction : null, minHeight: 4)),
+            ],
+          ]),
+          trailing: Icon(done ? Icons.check_circle_rounded : Icons.download_rounded, color: _green, size: 23, semanticLabel: done ? 'كتاب محمّل' : 'تحميل الكتاب'),
+        ),
+      ),
     );
   }
 }
@@ -358,4 +401,68 @@ class _ErrorState extends StatelessWidget {
       ]),
     ));
   }
+}
+
+class _SplashScreen extends StatefulWidget {
+  const _SplashScreen({required this.child});
+  final Widget child;
+  @override
+  State<_SplashScreen> createState() => _SplashScreenState();
+}
+class _SplashScreenState extends State<_SplashScreen> {
+  bool _finished = false;
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) setState(() => _finished = true);
+    });
+  }
+  @override
+  Widget build(BuildContext context) {
+    if (_finished) return widget.child;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFFAFBF9),
+        body: Stack(fit: StackFit.expand, children: [
+          CustomPaint(painter: _IslamicPatternPainter()),
+          Center(child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 850),
+            curve: Curves.easeOut,
+            builder: (context, opacity, child) => Opacity(opacity: opacity, child: child),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Image.asset('assets/fiqh_logo.webp', width: 290, height: 104, fit: BoxFit.contain),
+              const SizedBox(height: 22),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 62, height: 2, color: const Color(0xFF174B3A)),
+                const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Icon(Icons.auto_awesome, color: Color(0xFF174B3A), size: 19)),
+                Container(width: 62, height: 2, color: const Color(0xFF174B3A)),
+              ]),
+            ]),
+          )),
+          const Positioned(bottom: 24, left: 0, right: 0, child: Center(
+            child: Text('مؤسسة العقيلة الثقافية الخيرية', style: TextStyle(color: Color(0xFF668074), fontSize: 11)),
+          )),
+        ]),
+      ),
+    );
+  }
+}
+class _IslamicPatternPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0xFF174B3A).withValues(alpha: 0.035)..style = PaintingStyle.stroke..strokeWidth = 1;
+    const step = 42.0;
+    for (double x = -step; x < size.width + step; x += step) {
+      for (double y = -step; y < size.height + step; y += step) {
+        final path = Path()..moveTo(x, y - step / 2)..lineTo(x + step / 2, y)..lineTo(x, y + step / 2)..lineTo(x - step / 2, y)..close();
+        canvas.drawPath(path, paint);
+        canvas.drawCircle(Offset(x, y), 5, paint);
+      }
+    }
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

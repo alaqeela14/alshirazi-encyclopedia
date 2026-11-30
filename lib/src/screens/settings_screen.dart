@@ -190,16 +190,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onPressed: () => Navigator.pop(dialogContext),
               child: const Text('إغلاق'),
             ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                showLicensePage(
-                  context: context,
-                  applicationName: 'موسوعة الفقه',
-                );
-              },
-              child: const Text('عرض التراخيص'),
-            ),
           ],
         ),
       ),

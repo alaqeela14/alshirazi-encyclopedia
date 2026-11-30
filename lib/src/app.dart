@@ -84,7 +84,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
   String _query = '';
   bool _downloadedOnly = false;
   bool _downloadingAll = false;
-  double _fontScale = 1.0;
 
   @override
   void initState() {
@@ -225,10 +224,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       child: TextField(
                         onChanged: (v) => setState(() => _query = v),
                         textInputAction: TextInputAction.search,
-                        style: TextStyle(fontSize: 13 * _fontScale),
+                        style: TextStyle(fontSize: 13),
                         decoration: InputDecoration(
                           hintText: 'ابحث عن مجلد أو عنوان...',
-                          hintStyle: TextStyle(fontSize: 12 * _fontScale),
+                          hintStyle: TextStyle(fontSize: 12),
                           prefixIcon: const Icon(Icons.search_rounded, size: 22),
                           suffixIcon: _query.isEmpty ? null : IconButton(
                             tooltip: 'مسح',
@@ -258,22 +257,32 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         children: [
                           FilterChip(
                             label: Text(_downloadingAll ? 'جارٍ التحميل…' : 'تحميل جميع الكتب',
-                              style: TextStyle(fontSize: 11 * _fontScale, fontWeight: FontWeight.w600)),
+                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis),
                             selected: false,
                             onSelected: _downloadingAll ? null : (_) => _downloadAll(),
                             showCheckmark: false,
                             visualDensity: VisualDensity.compact,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
+                            labelPadding: const EdgeInsets.symmetric(horizontal: 2),
                             side: BorderSide(color: Colors.grey.shade400),
                             backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1D2924) : Colors.white,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                           ),
                           FilterChip(
                             label: Text('الكتب المحمّلة',
-                              style: TextStyle(fontSize: 11 * _fontScale, fontWeight: FontWeight.w600)),
+                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis),
                             selected: _downloadedOnly,
                             onSelected: (v) => setState(() => _downloadedOnly = v),
                             showCheckmark: false,
                             visualDensity: VisualDensity.compact,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
+                            labelPadding: const EdgeInsets.symmetric(horizontal: 2),
                             side: BorderSide(color: _downloadedOnly ? _green : Colors.grey.shade400),
                             backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1D2924) : Colors.white,
                             selectedColor: _green,
@@ -289,14 +298,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         alignment: Alignment.centerRight,
                         child: Text(
                           '${shown.length} مجلدًا',
-                          style: TextStyle(fontSize: 11 * _fontScale, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ),
                     ),
                     if (shown.isEmpty)
                       const Padding(padding: EdgeInsets.fromLTRB(24, 40, 24, 40), child: Center(child: Text('لا نتائج مطابقة')))
                     else
-                      ...shown.map((v) => _VolumeTile(volume: v, progress: _library.of(v.number), onTap: () => _open(v), fontScale: _fontScale)),
+                      ...shown.map((v) => _VolumeTile(volume: v, progress: _library.of(v.number), onTap: () => _open(v), fontScale: 1.0)),
                     const SizedBox(height: 18),
                     const SizedBox(height: 44),
                   ],
@@ -363,12 +372,12 @@ class _VolumeTile extends StatelessWidget {
                 ? const Color(0xFF315342)
                 : (volume.number % 3 == 0 ? const Color(0xFFB9A15B) : const Color(0xFF6D9E88)),
             foregroundColor: Colors.white,
-            child: Text('${volume.number}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15 * fontScale)),
+            child: Text('${volume.number}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
           ),
-          title: Text(volume.title, style: TextStyle(fontSize: 16 * fontScale, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
+          title: Text(volume.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
           subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const SizedBox(height: 3),
-            Text('${progress.label}  •  ${volume.readableSize}', style: TextStyle(fontSize: 11.5 * fontScale, color: progress.status == DownloadStatus.failed ? Colors.red : muted)),
+            Text('${progress.label}  •  ${volume.readableSize}', style: TextStyle(fontSize: 11.5, color: progress.status == DownloadStatus.failed ? Colors.red : muted)),
             if (progress.isActive) ...[
               const SizedBox(height: 7),
               ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: progress.total > 0 ? progress.fraction : null, minHeight: 4)),

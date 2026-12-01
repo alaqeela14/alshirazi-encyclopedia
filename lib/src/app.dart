@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models/volume.dart';
@@ -84,6 +85,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   String _query = '';
   bool _downloadedOnly = false;
   bool _downloadingAll = false;
+  bool _exitDialogShowing = false;
 
   @override
   void initState() {
@@ -140,6 +142,30 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  Future<void> _confirmExit() async {
+    if (_exitDialogShowing || !mounted) return;
+    _exitDialogShowing = true;
+    final shouldExit = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تأكيد الخروج'),
+        content: const Text('هل تريد الخروج من التطبيق؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('خروج'),
+          ),
+        ],
+      ),
+    );
+    _exitDialogShowing = false;
+    if (shouldExit == true) await SystemNavigator.pop();
+  }
+
   Future<void> _open(Volume volume) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReaderScreen(volume: volume, library: _library)));
     if (mounted) setState(() {});
@@ -150,7 +176,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final shown = _shown;
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: Scaffold(
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop) _confirmExit();
+        },
+        child: Scaffold(
         appBar: AppBar(
           toolbarHeight: 82,
           backgroundColor: Colors.transparent,
@@ -299,6 +330,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
               )
             : _ErrorState(error: widget.catalog.error, onRetry: () async { await widget.catalog.load(); if (mounted) setState(() {}); }),
+        ),
       ),
     );
   }
@@ -358,7 +390,7 @@ class _VolumeTile extends StatelessWidget {
           title: Text(volume.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
           subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const SizedBox(height: 3),
-            Text('${progress.label}  •  ${volume.readableSize}', style: TextStyle(fontSize: 11.5, color: progress.status == DownloadStatus.failed ? Colors.red : muted)),
+            Text(done ? volume.readableSize : '${progress.label}  •  ${volume.readableSize}', style: TextStyle(fontSize: 11.5, color: progress.status == DownloadStatus.failed ? Colors.red : muted)),
             if (progress.isActive) ...[
               const SizedBox(height: 7),
               ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: progress.total > 0 ? progress.fraction : null, minHeight: 4)),
@@ -374,15 +406,11 @@ class _VolumeTile extends StatelessWidget {
                       child: CircularProgressIndicator(strokeWidth: 2, color: _green),
                     )
                   : done
-                      ? CircleAvatar(
-                          radius: 13,
-                          backgroundColor: _green,
-                          child: const Icon(
-                            Icons.check_rounded,
-                            color: Colors.white,
-                            size: 18,
-                            semanticLabel: 'كتاب محمّل',
-                          ),
+                      ? const Icon(
+                          Icons.check_rounded,
+                          color: _green,
+                          size: 20,
+                          semanticLabel: 'كتاب محمّل',
                         )
                       : const Icon(
                           Icons.download_rounded,

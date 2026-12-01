@@ -387,7 +387,7 @@ class _VolumeTile extends StatelessWidget {
                       : const Icon(
                           Icons.download_rounded,
                           color: _green,
-                          size: 35,
+                          size: 18,
                           semanticLabel: 'تحميل الكتاب',
                         ),
             ),

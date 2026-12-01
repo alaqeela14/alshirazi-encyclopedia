@@ -260,6 +260,58 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                                 const SizedBox(height: 18),
                                 Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: panel,
+                                    borderRadius: BorderRadius.circular(25),
+                                    border: Border.all(
+                                      color: dark ? const Color(0xFF425A4B) : const Color(0xFFE8E0D0),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Icon(Icons.account_balance_outlined,
+                                              color: dark ? const Color(0xFFE7D59C) : green,
+                                              size: 21),
+                                          const SizedBox(width: 9),
+                                          Text(
+                                            'عن المؤسسة',
+                                            style: TextStyle(
+                                              color: dark ? const Color(0xFFE7D59C) : green,
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        'مؤسسة العقيلة الثقافية الخيرية مؤسسة رسالية ثقافية خيرية، تنضوي تحت رعاية سماحة السيد مهدي الحسيني الشيرازي (دامت تأييداته).',
+                                        textAlign: TextAlign.right,
+                                        style: TextStyle(
+                                          color: foreground,
+                                          fontSize: 14,
+                                          height: 1.8,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'تسعى إلى نشر الوعي الديني والثقافي، ورعاية الأيتام والأسر المتعففة، وإقامة الدورات القرآنية والفقهية والثقافية، وتقديم المساعدات الإنسانية، والتعاون مع المؤسسات الخيرية، بما يسهم في بناء مجتمع واعٍ ومتكاتف.',
+                                        textAlign: TextAlign.right,
+                                        style: TextStyle(
+                                          color: foreground,
+                                          fontSize: 14,
+                                          height: 1.8,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+                                Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 17),
                                   decoration: BoxDecoration(
                                     color: dark ? const Color(0xFF3B3829) : const Color(0xFFF2E4BC),

@@ -656,14 +656,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         : null,
                     onTap: _busy ? null : _clearAll,
                   ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.info_outline),
-                    title: const Text('عن التطبيق'),
-                    subtitle: const Text(
-                        'موسوعة الفقه — سماحة السيد محمد الحسيني الشيرازي'),
-                    onTap: () => _showAbout(context),
-                  ),
+
                 ],
               ),
             ),

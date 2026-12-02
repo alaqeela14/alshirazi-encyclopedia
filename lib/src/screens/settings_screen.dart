@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/volume.dart';
 import '../services/catalog_service.dart';
@@ -27,9 +28,7 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-const String _authorBiography = r'''الإمام الشيرازي في سطور
-
-ولادته:
+const String _authorBiography = r'''ولادته:
 ولد الإمام (السيد محمد بن مهدي الحسيني الشيرازي) عام 1347هـ في النجف الأشرف. وفي عمر التاسعة هاجر إلى كربلاء المقدسة برفقة والده الذي أولاه عناية فائقة، وكان أستاذه الأول في العلوم الدينية والمعارف الإسلامية.
 
 أسرته:
@@ -855,6 +854,10 @@ class AboutAuthorScreen extends StatelessWidget {
 class AboutInstitutionScreen extends StatelessWidget {
   const AboutInstitutionScreen({super.key});
 
+  Future<void> _contact(String value) async {
+    await launchUrl(Uri.parse(value));
+  }
+
   @override
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
@@ -883,6 +886,31 @@ class AboutInstitutionScreen extends StatelessWidget {
                 'تسعى إلى نشر الوعي الديني والثقافي، ورعاية الأيتام والأسر المتعففة، وإقامة الدورات القرآنية والفقهية والثقافية، وتقديم المساعدات الإنسانية، والتعاون مع المؤسسات الخيرية، بما يسهم في بناء مجتمع واعٍ ومتكاتف.',
                 textAlign: TextAlign.justify,
                 style: TextStyle(fontSize: 15, height: 1.9),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'تواصل معنا',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.phone_rounded),
+                title: const Text('00967779018414',
+                    textDirection: TextDirection.ltr),
+                onTap: () => _contact('tel:00967779018414'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.email_rounded),
+                title: const Text('alaqeelafoundation@gmail.com',
+                    textDirection: TextDirection.ltr),
+                onTap: () => _contact('mailto:alaqeelafoundation@gmail.com'),
               ),
             ],
           ),

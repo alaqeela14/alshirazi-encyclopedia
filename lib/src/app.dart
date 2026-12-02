@@ -185,25 +185,37 @@ class _LibraryScreenState extends State<LibraryScreen> {
         child: Scaffold(
         key: _scaffoldKey,
         appBar: AppBar(
-          toolbarHeight: 82,
-          backgroundColor: Colors.transparent,
+          toolbarHeight: (MediaQuery.sizeOf(context).width * 589 / 1536).clamp(120.0, 190.0),
+          backgroundColor: const Color(0xFF123D30),
           foregroundColor: Colors.white,
           title: const SizedBox.shrink(),
           automaticallyImplyLeading: false,
           elevation: 0,
           scrolledUnderElevation: 0,
           actions: [
-            IconButton(
-              tooltip: 'القائمة',
-              icon: const Icon(Icons.menu_rounded, size: 29),
-              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 10),
+              child: Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xCC123D30),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: IconButton(
+                    tooltip: 'القائمة',
+                    icon: const Icon(Icons.menu_rounded, size: 27),
+                    onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                  ),
+                ),
+              ),
             ),
           ],
-          flexibleSpace: const DecoratedBox(
-            decoration: BoxDecoration(
-              image: DecorationImage(
+          flexibleSpace: const ColoredBox(
+            color: Color(0xFF123D30),
+            child: SizedBox.expand(
+              child: Image(
                 image: AssetImage('app_header.jpg'),
-                fit: BoxFit.cover,
+                fit: BoxFit.contain,
                 alignment: Alignment.center,
               ),
             ),

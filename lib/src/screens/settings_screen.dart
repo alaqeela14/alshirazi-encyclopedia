@@ -556,11 +556,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _resetSettings() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('إعادة ضبط الإعدادات؟'),
+          content: const Text(
+            'سيُعاد المظهر إلى الوضع النهاري. لن تُحذف الكتب المحمّلة أو ملفاتها.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('إعادة الضبط'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    widget.onDarkModeChanged(false);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تمت إعادة ضبط الإعدادات')),
+    );
+  }
+
+  void _showPdfZoomHelp() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تكبير صفحات الكتب'),
+          content: const Text(
+            'لأن الكتب بصيغة PDF، لا يمكن تغيير نوع الخط أو حجمه داخل الملف الأصلي. أثناء القراءة، ضع إصبعين على الصفحة ثم باعد بينهما للتكبير، وقرّبهما للتصغير. ويمكنك أيضاً تحريك الصفحة بإصبعك.',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('حسناً'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final downloaded = widget.catalog.volumes
-        .where((v) =>
-            widget.library.of(v.number).status == DownloadStatus.done)
+        .where((v) => widget.library.of(v.number).status == DownloadStatus.done)
         .length;
 
     return Directionality(
@@ -570,6 +621,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.zoom_in_rounded),
+                    title: const Text('تكبير صفحات الكتب'),
+                    subtitle: const Text('تكبير وتصغير صفحات PDF أثناء القراءة'),
+                    trailing: const Icon(Icons.chevron_left),
+                    onTap: _showPdfZoomHelp,
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 12),
             Card(
               child: Padding(
@@ -577,22 +641,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('التخزين',
+                    const Text('إدارة مساحة التخزين',
                         style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     Row(
                       children: [
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('$_usedLabel',
-                                  style: const TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.bold)),
+                              Text(
+                                _usedLabel,
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                               const Text('المساحة المستخدمة',
-                                  style: TextStyle(
-                                      fontSize: 12, color: Colors.black54)),
+                                  style: TextStyle(fontSize: 12, color: Colors.black54)),
                             ],
                           ),
                         ),
@@ -600,32 +666,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('$downloaded',
-                                  style: const TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.bold)),
-                              const Text('مجلد محفوظ',
-                                  style: TextStyle(
-                                      fontSize: 12, color: Colors.black54)),
+                              Text(
+                                '$downloaded',
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const Text('كتاب محفوظ',
+                                  style: TextStyle(fontSize: 12, color: Colors.black54)),
                             ],
                           ),
                         ),
                       ],
                     ),
                     const Divider(height: 26),
-                    Row(
-                      children: [
-                        const Icon(Icons.folder_outlined,
-                            size: 18, color: Colors.black54),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            widget.library.directory?.path ?? '—',
-                            style: const TextStyle(
-                                fontSize: 12, color: Colors.black54),
-                          ),
-                        ),
-                      ],
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _busy ? null : _clearAll,
+                        icon: _busy
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.delete_sweep_outlined),
+                        label: const Text('حذف جميع الكتب المحمّلة'),
+                      ),
                     ),
                   ],
                 ),
@@ -633,25 +701,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 12),
             Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.delete_sweep_outlined),
-                    title: const Text('حذف كل الملفات المحفوظة'),
-                    subtitle: const Text('تحرير المساحة على الجهاز'),
-                    trailing: _busy
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : null,
-                    onTap: _busy ? null : _clearAll,
-                  ),
-
-                ],
+              child: ListTile(
+                leading: const Icon(Icons.restart_alt_rounded),
+                title: const Text('إعادة ضبط الإعدادات'),
+                subtitle: const Text('إرجاع المظهر إلى الوضع الافتراضي'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: _resetSettings,
               ),
             ),
             const SizedBox(height: 12),
+            Card(
+              child: const ListTile(
+                leading: Icon(Icons.info_outline_rounded),
+                title: Text('إصدار التطبيق'),
+                subtitle: Text('1.0.0'),
+              ),
+            ),
           ],
         ),
       ),

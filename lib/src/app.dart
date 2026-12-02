@@ -23,6 +23,7 @@ class FiqhEncyclopediaApp extends StatefulWidget {
 
 class _FiqhEncyclopediaAppState extends State<FiqhEncyclopediaApp> {
   bool _darkMode = false;
+  bool _gridBooks = false;
 
   @override
   void initState() {
@@ -32,7 +33,16 @@ class _FiqhEncyclopediaAppState extends State<FiqhEncyclopediaApp> {
 
   Future<void> _loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
-    if (mounted) setState(() => _darkMode = prefs.getBool('dark_mode') ?? false);
+    if (mounted) setState(() {
+      _darkMode = prefs.getBool('dark_mode') ?? false;
+      _gridBooks = prefs.getBool('grid_books') ?? false;
+    });
+  }
+
+  Future<void> _setGridBooks(bool value) async {
+    setState(() => _gridBooks = value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('grid_books', value);
   }
 
   Future<void> _setDarkMode(bool value) async {
@@ -65,16 +75,18 @@ class _FiqhEncyclopediaAppState extends State<FiqhEncyclopediaApp> {
         appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF102F26), foregroundColor: Colors.white, centerTitle: true),
         cardTheme: CardThemeData(color: const Color(0xFF1D2924), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0x22FFFFFF)))),
       ),
-      home: _SplashScreen(child: LibraryScreen(catalog: widget.catalog, darkMode: dark, onDarkModeChanged: _setDarkMode)),
+      home: _SplashScreen(child: LibraryScreen(catalog: widget.catalog, darkMode: dark, onDarkModeChanged: _setDarkMode, gridBooks: _gridBooks, onGridBooksChanged: _setGridBooks)),
     );
   }
 }
 
 class LibraryScreen extends StatefulWidget {
-  const LibraryScreen({super.key, required this.catalog, required this.darkMode, required this.onDarkModeChanged});
+  const LibraryScreen({super.key, required this.catalog, required this.darkMode, required this.onDarkModeChanged, required this.gridBooks, required this.onGridBooksChanged});
   final CatalogService catalog;
   final bool darkMode;
   final ValueChanged<bool> onDarkModeChanged;
+  final bool gridBooks;
+  final ValueChanged<bool> onGridBooksChanged;
 
   @override
   State<LibraryScreen> createState() => _LibraryScreenState();
@@ -265,6 +277,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsScreen(
                     library: _library, catalog: widget.catalog,
                     darkMode: widget.darkMode, onDarkModeChanged: widget.onDarkModeChanged,
+                    gridBooks: widget.gridBooks, onGridBooksChanged: widget.onGridBooksChanged,
                   )));
                 }),
                 _DrawerEntry(title: 'عن المؤلف', onTap: () {
@@ -378,6 +391,27 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     ),
                     if (shown.isEmpty)
                       const Padding(padding: EdgeInsets.fromLTRB(24, 40, 24, 40), child: Center(child: Text('لا نتائج مطابقة')))
+                    else if (widget.gridBooks)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final itemWidth = (constraints.maxWidth - 10) / 2;
+                            return Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: shown.map((v) => SizedBox(
+                                width: itemWidth,
+                                child: _VolumeGridTile(
+                                  volume: v,
+                                  progress: _library.of(v.number),
+                                  onTap: () => _open(v),
+                                ),
+                              )).toList(),
+                            );
+                          },
+                        ),
+                      )
                     else
                       ...shown.map((v) => _VolumeTile(volume: v, progress: _library.of(v.number), onTap: () => _open(v))),
                     const SizedBox(height: 18),
@@ -386,6 +420,68 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
               )
             : _ErrorState(error: widget.catalog.error, onRetry: () async { await widget.catalog.load(); if (mounted) setState(() {}); }),
+        ),
+      ),
+    );
+  }
+}
+
+class _VolumeGridTile extends StatelessWidget {
+  const _VolumeGridTile({required this.volume, required this.progress, required this.onTap});
+  final Volume volume;
+  final DownloadProgress progress;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final done = progress.status == DownloadStatus.done;
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      elevation: 2,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 17,
+                    backgroundColor: colors.surfaceContainerHighest,
+                    child: Text('${volume.number}',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  ),
+                  const Spacer(),
+                  if (done) Icon(Icons.check_circle, color: colors.primary, size: 19)
+                  else Icon(Icons.menu_book_outlined, color: colors.onSurfaceVariant, size: 19),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(volume.title,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, height: 1.5)),
+              const SizedBox(height: 6),
+              Text(done ? 'محفوظ على الجهاز' : volume.readableSize,
+                style: TextStyle(fontSize: 10, color: colors.onSurfaceVariant)),
+              if (progress.isActive) ...[
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: progress.total > 0 ? progress.fraction : null,
+                    minHeight: 4,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

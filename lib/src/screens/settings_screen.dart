@@ -570,15 +570,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Card(
-              child: SwitchListTile(
-                secondary: const Icon(Icons.dark_mode_outlined),
-                title: const Text('الوضع الليلي'),
-                subtitle: const Text('تفعيل المظهر الداكن للتطبيق'),
-                value: widget.darkMode,
-                onChanged: widget.onDarkModeChanged,
-              ),
-            ),
             const SizedBox(height: 12),
             Card(
               child: Padding(

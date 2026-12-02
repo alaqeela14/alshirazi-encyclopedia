@@ -216,7 +216,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             }
           },
           destinations: const [
-            NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'الرئيسية'),
+            NavigationDestination(icon: Icon(Icons.menu_rounded), selectedIcon: Icon(Icons.menu_open_rounded), label: 'القائمة'),
             NavigationDestination(icon: Icon(Icons.download_outlined), selectedIcon: Icon(Icons.download_done_rounded), label: 'المحمّلة'),
             NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings_rounded), label: 'الإعدادات'),
           ],

@@ -186,23 +186,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
           toolbarHeight: 82,
           backgroundColor: Colors.transparent,
           foregroundColor: Colors.white,
-          title: Image.asset('assets/fiqh_logo.webp', height: 68, width: 220, fit: BoxFit.contain),
+          title: const SizedBox.shrink(),
           elevation: 0,
           scrolledUnderElevation: 0,
-          flexibleSpace: Stack(
-            fit: StackFit.expand,
-            children: [
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topRight,
-                    end: Alignment.bottomLeft,
-                    colors: [Color(0xFF0B3B2D), Color(0xFF176247), Color(0xFF082D23)],
-                  ),
-                ),
+          flexibleSpace: DecoratedBox(
+            decoration: const BoxDecoration(
+              image: DecorationImage(
+                image: AssetImage('assets/app_header.jpg'),
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
               ),
-              CustomPaint(painter: _HeaderPatternPainter()),
-            ],
+            ),
           ),
         ),
         bottomNavigationBar: NavigationBar(
@@ -483,28 +477,14 @@ class _SplashScreenState extends State<_SplashScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFFAFBF9),
-        body: Stack(fit: StackFit.expand, children: [
-          CustomPaint(painter: _IslamicPatternPainter()),
-          Center(child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 850),
-            curve: Curves.easeOut,
-            builder: (context, opacity, child) => Opacity(opacity: opacity, child: child),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Image.asset('assets/fiqh_logo.webp', width: 290, height: 104, fit: BoxFit.contain),
-              const SizedBox(height: 22),
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Container(width: 62, height: 2, color: const Color(0xFF174B3A)),
-                const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Icon(Icons.auto_awesome, color: Color(0xFF174B3A), size: 19)),
-                Container(width: 62, height: 2, color: const Color(0xFF174B3A)),
-              ]),
-            ]),
-          )),
-          const Positioned(bottom: 24, left: 0, right: 0, child: Center(
-            child: Text('مؤسسة العقيلة الثقافية الخيرية', style: TextStyle(color: Color(0xFF668074), fontSize: 11)),
-          )),
-        ]),
+        backgroundColor: const Color(0xFF06452F),
+        body: SizedBox.expand(
+          child: Image.asset(
+            'assets/splash_screen.jpg',
+            fit: BoxFit.contain,
+            alignment: Alignment.center,
+          ),
+        ),
       ),
     );
   }

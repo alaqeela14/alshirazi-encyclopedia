@@ -192,7 +192,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           flexibleSpace: DecoratedBox(
             decoration: const BoxDecoration(
               image: DecorationImage(
-                image: AssetImage('assets/app_header.jpg'),
+                image: AssetImage('app_header.jpg'),
                 fit: BoxFit.cover,
                 alignment: Alignment.center,
               ),
@@ -480,7 +480,7 @@ class _SplashScreenState extends State<_SplashScreen> {
         backgroundColor: const Color(0xFF06452F),
         body: SizedBox.expand(
           child: Image.asset(
-            'assets/splash_screen.jpg',
+            'splash_screen.jpg',
             fit: BoxFit.contain,
             alignment: Alignment.center,
           ),

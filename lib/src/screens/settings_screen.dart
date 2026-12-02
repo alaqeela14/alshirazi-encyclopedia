@@ -730,3 +730,115 @@ int countDownloaded(LibraryService lib, CatalogService cat) =>
 
 /// نص الحجم، مُعاد استخدامه في الشاشات.
 String sizeLabel(Volume v) => v.readableSize;
+
+
+class AboutAuthorScreen extends StatelessWidget {
+  const AboutAuthorScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          appBar: AppBar(title: const Text('عن المؤلف')),
+          body: ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              SelectableText(
+                _authorBiography.replaceAllMapped(
+                  RegExp(r'\\[(.*?)\\]\\(https?://[^)]+\\)'),
+                  (match) => match.group(1) ?? '',
+                ),
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontSize: 14,
+                  height: 1.9,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class AboutInstitutionScreen extends StatelessWidget {
+  const AboutInstitutionScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          appBar: AppBar(title: const Text('عن المؤسسة')),
+          body: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              Text(
+                'مؤسسة العقيلة الثقافية الخيرية',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'مؤسسة العقيلة الثقافية الخيرية مؤسسة رسالية ثقافية خيرية، تنضوي تحت رعاية سماحة السيد مهدي الحسيني الشيرازي (دامت تأييداته).',
+                textAlign: TextAlign.justify,
+                style: TextStyle(fontSize: 15, height: 1.9),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'تسعى إلى نشر الوعي الديني والثقافي، ورعاية الأيتام والأسر المتعففة، وإقامة الدورات القرآنية والفقهية والثقافية، وتقديم المساعدات الإنسانية، والتعاون مع المؤسسات الخيرية، بما يسهم في بناء مجتمع واعٍ ومتكاتف.',
+                textAlign: TextAlign.justify,
+                style: TextStyle(fontSize: 15, height: 1.9),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class AboutAppScreen extends StatelessWidget {
+  const AboutAppScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          appBar: AppBar(title: const Text('عن التطبيق')),
+          body: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              Text(
+                'موسوعة الفقه',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontSize: 23,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'موسوعة فقهية استدلالية لسماحة المرجع الديني السيد محمد الحسيني الشيرازي (قدس سره)، تضم أكثر من ١٢١ مجلداً، من الاجتهاد والتقليد إلى الديات، وتتناول إلى جانب أبواب الفقه موضوعات السياسة والاقتصاد والاجتماع والإدارة والحكم في الإسلام.',
+                textAlign: TextAlign.justify,
+                style: TextStyle(fontSize: 15, height: 1.9),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'يتيح التطبيق تصفح المجلدات والبحث في عناوينها وقراءة الكتب من داخل التطبيق، مع إمكانية تحميلها وحفظها للقراءة دون اتصال بالإنترنت، إضافة إلى الوضع الليلي.',
+                textAlign: TextAlign.justify,
+                style: TextStyle(fontSize: 15, height: 1.9),
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                'جميع الحقوق محفوظة\nمؤسسة العقيلة الثقافية الخيرية',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, height: 1.8),
+              ),
+            ],
+          ),
+        ),
+      );
+}

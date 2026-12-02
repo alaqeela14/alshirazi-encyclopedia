@@ -192,34 +192,40 @@ class _LibraryScreenState extends State<LibraryScreen> {
           automaticallyImplyLeading: false,
           elevation: 0,
           scrolledUnderElevation: 0,
-          actions: [
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 10),
-              child: Center(
+          flexibleSpace: Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(
+                color: Color(0xFF123D30),
+                child: SizedBox.expand(
+                  child: Image(
+                    image: AssetImage('app_header.jpg'),
+                    fit: BoxFit.contain,
+                    alignment: Alignment.center,
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 12,
+                bottom: 8,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: const Color(0xCC123D30),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(9),
                   ),
                   child: IconButton(
                     tooltip: 'القائمة',
-                    icon: const Icon(Icons.menu_rounded, size: 27),
+                    constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.menu_rounded, size: 20),
                     onPressed: () => _scaffoldKey.currentState?.openDrawer(),
                   ),
                 ),
               ),
-            ),
-          ],
-          flexibleSpace: const ColoredBox(
-            color: Color(0xFF123D30),
-            child: SizedBox.expand(
-              child: Image(
-                image: AssetImage('app_header.jpg'),
-                fit: BoxFit.contain,
-                alignment: Alignment.center,
-              ),
-            ),
+            ],
           ),
+
         ),
         drawer: Drawer(
           width: MediaQuery.of(context).size.width * 0.66,

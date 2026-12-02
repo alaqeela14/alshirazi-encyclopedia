@@ -12,12 +12,16 @@ class SettingsScreen extends StatefulWidget {
     required this.catalog,
     required this.darkMode,
     required this.onDarkModeChanged,
+    required this.gridBooks,
+    required this.onGridBooksChanged,
   });
 
   final LibraryService library;
   final CatalogService catalog;
   final bool darkMode;
   final ValueChanged<bool> onDarkModeChanged;
+  final bool gridBooks;
+  final ValueChanged<bool> onGridBooksChanged;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -621,6 +625,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('طريقة عرض الكتب',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    RadioListTile<bool>(
+                      value: false,
+                      groupValue: widget.gridBooks,
+                      onChanged: (value) {
+                        if (value != null) widget.onGridBooksChanged(value);
+                      },
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text('قائمة'),
+                      subtitle: const Text('عرض الكتب واحداً تحت الآخر'),
+                      secondary: const Icon(Icons.view_agenda_outlined),
+                    ),
+                    RadioListTile<bool>(
+                      value: true,
+                      groupValue: widget.gridBooks,
+                      onChanged: (value) {
+                        if (value != null) widget.onGridBooksChanged(value);
+                      },
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text('بطاقات'),
+                      subtitle: const Text('عرض الكتب في عمودين'),
+                      secondary: const Icon(Icons.grid_view_rounded),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             Card(
               child: Column(
                 children: [

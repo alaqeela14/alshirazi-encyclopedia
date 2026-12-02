@@ -218,7 +218,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     constraints: const BoxConstraints.tightFor(width: 38, height: 38),
                     padding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.menu_rounded, size: 20),
+                    icon: const Icon(Icons.menu_rounded, size: 20, color: Colors.white),
                     onPressed: () => _scaffoldKey.currentState?.openDrawer(),
                   ),
                 ),

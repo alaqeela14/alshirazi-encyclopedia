@@ -382,14 +382,30 @@ class _VolumeTile extends StatelessWidget {
             child: Text('${volume.number}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
           ),
           title: Text(volume.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
-          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const SizedBox(height: 3),
-            Text(done ? volume.readableSize : '${progress.label}  •  ${volume.readableSize}', style: TextStyle(fontSize: 11.5, color: progress.status == DownloadStatus.failed ? Colors.red : muted)),
-            if (progress.isActive) ...[
-              const SizedBox(height: 7),
-              ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: progress.total > 0 ? progress.fraction : null, minHeight: 4)),
-            ],
-          ]),
+          subtitle: (!done || progress.isActive)
+              ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (!done) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      '${progress.label}  •  ${volume.readableSize}',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: progress.status == DownloadStatus.failed ? Colors.red : muted,
+                      ),
+                    ),
+                  ],
+                  if (progress.isActive) ...[
+                    const SizedBox(height: 7),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: progress.total > 0 ? progress.fraction : null,
+                        minHeight: 4,
+                      ),
+                    ),
+                  ],
+                ])
+              : null,
           trailing: SizedBox(
             width: 40,
             child: Center(

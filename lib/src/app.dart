@@ -670,7 +670,7 @@ class _SplashScreenState extends State<_SplashScreen> {
         body: SizedBox.expand(
           child: Image.asset(
             'splash_screen.jpg',
-            fit: BoxFit.contain,
+            fit: BoxFit.cover,
             alignment: Alignment.center,
           ),
         ),

@@ -462,7 +462,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                           style: TextStyle(color: foreground.withValues(alpha: 0.72), fontSize: 12)),
                                       children: [
                                         SelectableText(
-                                          _authorBiography,
+                                          _authorBiography.replaceAllMapped(
+                                            RegExp(r'\[(.*?)\]\(https?://[^)]+\)'),
+                                            (match) => match.group(1) ?? '',
+                                          ),
                                           textAlign: TextAlign.right,
                                           style: TextStyle(color: foreground, fontSize: 13.5, height: 1.85),
                                         ),

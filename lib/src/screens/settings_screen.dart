@@ -745,7 +745,7 @@ class AboutAuthorScreen extends StatelessWidget {
             children: [
               SelectableText(
                 _authorBiography.replaceAllMapped(
-                  RegExp(r'\\[(.*?)\\]\\(https?://[^)]+\\)'),
+                  RegExp(r'\[(.*?)\]\(https?://[^)]+\)'),
                   (match) => match.group(1) ?? '',
                 ),
                 textAlign: TextAlign.right,

@@ -86,6 +86,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   bool _downloadedOnly = false;
   bool _downloadingAll = false;
   bool _exitDialogShowing = false;
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
@@ -182,15 +183,24 @@ class _LibraryScreenState extends State<LibraryScreen> {
           if (!didPop) _confirmExit();
         },
         child: Scaffold(
+        key: _scaffoldKey,
         appBar: AppBar(
           toolbarHeight: 82,
           backgroundColor: Colors.transparent,
           foregroundColor: Colors.white,
           title: const SizedBox.shrink(),
+          automaticallyImplyLeading: false,
           elevation: 0,
           scrolledUnderElevation: 0,
-          flexibleSpace: DecoratedBox(
-            decoration: const BoxDecoration(
+          actions: [
+            IconButton(
+              tooltip: 'القائمة',
+              icon: const Icon(Icons.menu_rounded, size: 29),
+              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+            ),
+          ],
+          flexibleSpace: const DecoratedBox(
+            decoration: BoxDecoration(
               image: DecorationImage(
                 image: AssetImage('app_header.jpg'),
                 fit: BoxFit.cover,
@@ -199,27 +209,61 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ),
           ),
         ),
-        bottomNavigationBar: NavigationBar(
-          height: 64,
-          backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF17231E) : Colors.white,
-          indicatorColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF294638) : _softGreen,
-          selectedIndex: _downloadedOnly ? 1 : 0,
-          onDestinationSelected: (index) async {
-            if (index == 0) setState(() => _downloadedOnly = false);
-            if (index == 1) setState(() => _downloadedOnly = true);
-            if (index == 2) {
-              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsScreen(
-                library: _library, catalog: widget.catalog,
-                darkMode: widget.darkMode, onDarkModeChanged: widget.onDarkModeChanged,
-              )));
-              if (mounted) setState(() {});
-            }
-          },
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.menu_rounded), selectedIcon: Icon(Icons.menu_open_rounded), label: 'القائمة'),
-            NavigationDestination(icon: Icon(Icons.download_outlined), selectedIcon: Icon(Icons.download_done_rounded), label: 'المحمّلة'),
-            NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings_rounded), label: 'الإعدادات'),
-          ],
+        drawer: Drawer(
+          width: MediaQuery.of(context).size.width * 0.66,
+          elevation: 16,
+          child: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text('القائمة', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                      ),
+                      IconButton(
+                        tooltip: widget.darkMode ? 'الوضع النهاري' : 'الوضع الليلي',
+                        visualDensity: VisualDensity.compact,
+                        iconSize: 21,
+                        onPressed: () => widget.onDarkModeChanged(!widget.darkMode),
+                        icon: Icon(widget.darkMode ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                _DrawerEntry(title: 'الرئيسية', onTap: () {
+                  _scaffoldKey.currentState?.closeDrawer();
+                  setState(() => _downloadedOnly = false);
+                }),
+                _DrawerEntry(title: 'الكتب المحمّلة', onTap: () {
+                  _scaffoldKey.currentState?.closeDrawer();
+                  setState(() => _downloadedOnly = true);
+                }),
+                _DrawerEntry(title: 'الإعدادات', onTap: () {
+                  _scaffoldKey.currentState?.closeDrawer();
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsScreen(
+                    library: _library, catalog: widget.catalog,
+                    darkMode: widget.darkMode, onDarkModeChanged: widget.onDarkModeChanged,
+                  )));
+                }),
+                _DrawerEntry(title: 'عن المؤلف', onTap: () {
+                  _scaffoldKey.currentState?.closeDrawer();
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutAuthorScreen()));
+                }),
+                _DrawerEntry(title: 'عن التطبيق', onTap: () {
+                  _scaffoldKey.currentState?.closeDrawer();
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutAppScreen()));
+                }),
+                _DrawerEntry(title: 'عن المؤسسة', onTap: () {
+                  _scaffoldKey.currentState?.closeDrawer();
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutInstitutionScreen()));
+                }),
+              ],
+            ),
+          ),
         ),
         body: widget.catalog.loaded
             ? RefreshIndicator(
@@ -328,6 +372,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
       ),
     );
   }
+}
+
+class _DrawerEntry extends StatelessWidget {
+  const _DrawerEntry({required this.title, required this.onTap});
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        title: Text(title, textAlign: TextAlign.right,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+        dense: true,
+        onTap: onTap,
+      );
 }
 
 class _Header extends StatelessWidget {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build one EPUB per DOC/DOCX plus an offline SQLite FTS5 index.
+"""Build one EPUB per DOC/DOCX plus a portable SQLite search index.
 Page anchors follow explicit Word page breaks only; they do not guarantee automatic
 pagination or printed folio labels. Compare with the reference PDF before release.
 """
@@ -104,7 +104,9 @@ def main():
     if dbp.exists(): dbp.unlink()
     db=sqlite3.connect(dbp)
     db.execute("CREATE TABLE books(book_id INTEGER PRIMARY KEY,title TEXT NOT NULL,epub_file TEXT NOT NULL,source_file TEXT NOT NULL)")
-    db.execute("CREATE VIRTUAL TABLE search_index USING fts5(text, normalized, book_id UNINDEXED, page_number UNINDEXED, anchor UNINDEXED, tokenize='unicode61')")
+    db.execute("CREATE TABLE search_index(text TEXT NOT NULL, normalized TEXT NOT NULL, book_id INTEGER NOT NULL, page_number INTEGER NOT NULL, anchor TEXT NOT NULL)")
+    db.execute("CREATE INDEX idx_search_normalized ON search_index(normalized)")
+    db.execute("CREATE INDEX idx_search_book_page ON search_index(book_id, page_number)")
     files=sorted([*args.input.glob("*.doc"), *args.input.glob("*.docx")], key=lambda p:p.name.lower())
     errors=[]
     for src in files:

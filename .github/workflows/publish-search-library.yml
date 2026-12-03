@@ -2,6 +2,12 @@ name: Build and publish complete searchable library
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/epub-search-foundation]
+    paths:
+      - '.github/workflows/publish-search-library.yml'
+      - 'scripts/build_library.py'
+      - 'assets/volumes.json'
 
 permissions:
   contents: write
@@ -38,12 +44,12 @@ jobs:
       - name: Prepare official book titles
         run: |
           python - <<'PY'
-          import json
+          import json, os
           from pathlib import Path
           volumes = json.loads(Path('assets/volumes.json').read_text(encoding='utf-8'))
           titles = {f"Alfiqh_{v['number']}.doc": v['title'] for v in volumes}
           titles["Alfiqh_116.docx"] = next(v['title'] for v in volumes if v['number'] == 116)
-          Path("${RUNNER_TEMP}/titles.json").write_text(
+          Path(os.environ["RUNNER_TEMP"], "titles.json").write_text(
               json.dumps(titles, ensure_ascii=False), encoding='utf-8')
           PY
 

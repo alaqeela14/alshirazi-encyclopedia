@@ -322,15 +322,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           hintText: 'ابحث عن مجلد أو عنوان...',
                           hintStyle: TextStyle(fontSize: 12),
                           prefixIcon: const Icon(Icons.search_rounded, size: 22),
-                          suffixIcon: IconButton(
-                            tooltip: 'خيارات البحث',
-                            icon: const Icon(Icons.manage_search_rounded, size: 23),
-                            onPressed: _openFullTextSearch,
-                          ),
-                          suffixIcon: _query.isEmpty ? null : IconButton(
-                            tooltip: 'مسح',
-                            icon: const Icon(Icons.close, size: 18),
-                            onPressed: () => setState(() => _query = ''),
+                          suffixIcon: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_query.isNotEmpty)
+                                IconButton(
+                                  tooltip: 'مسح',
+                                  icon: const Icon(Icons.close, size: 18),
+                                  onPressed: () => setState(() => _query = ''),
+                                ),
+                              IconButton(
+                                tooltip: 'خيارات البحث',
+                                icon: const Icon(Icons.manage_search_rounded, size: 23),
+                                onPressed: _openFullTextSearch,
+                              ),
+                            ],
                           ),
                           filled: true,
                           fillColor: Theme.of(context).brightness == Brightness.dark

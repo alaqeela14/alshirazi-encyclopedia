@@ -29,7 +29,7 @@ class SearchIndexService {
   // Search data is hosted as a separate GitHub Release so the APK stays small.
   static const _releaseBase =
       'https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-search-data-v1';
-  static const _databaseName = 'fiqh-search-index-v1.sqlite';
+  static const _databaseName = 'search-index.sqlite';
 
   static Future<SearchIndexService> openFromRemote() async {
     final documents = await getApplicationDocumentsDirectory();

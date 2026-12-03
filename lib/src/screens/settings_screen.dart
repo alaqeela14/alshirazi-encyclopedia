@@ -206,6 +206,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
 
+  Future<void> _resetSettings() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('إعادة ضبط الإعدادات؟'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('إعادة الضبط'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    widget.onDarkModeChanged(false);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تمت إعادة ضبط الإعدادات')),
+    );
+  }
+
+  void _showPdfZoomHelp() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تكبير صفحات الكتب'),
+          content: const Text(
+            'لا يمكن حالياً تغيير نوع الخط أو حجمه داخل الكتاب الأصلي، وستُضاف هذه الميزة وميزات أخرى في الإصدار القادم إن شاء الله تعالى.\n\nأثناء القراءة، يمكنك تكبير الصفحة وتصغيرها بوضع إصبعين على الشاشة ثم تباعدهما للتكبير أو تقريبهما للتصغير، كما يمكنك تحريك الصفحة بإصبعك.',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('حسناً'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+
   @override
   Widget build(BuildContext context) {
     final downloaded = widget.catalog.volumes
@@ -358,53 +408,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
-}
-
-class _AboutIcon extends StatelessWidget {
-  const _AboutIcon({required this.icon, required this.dark});
-  final IconData icon;
-  final bool dark;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 30,
-        height: 30,
-        decoration: BoxDecoration(
-          color: dark ? const Color(0xFF6C704B) : const Color(0xFFD8C58B),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(icon, color: const Color(0xFF174D3B), size: 16),
-      );
-}
-
-class _AboutPatternPainter extends CustomPainter {
-  const _AboutPatternPainter({required this.dark});
-  final bool dark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = (dark ? Colors.white : const Color(0xFFB8A875)).withValues(alpha: 0.055)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8;
-    const step = 30.0;
-    for (double x = 0; x < size.width; x += step) {
-      for (double y = 0; y < size.height; y += step) {
-        final path = Path()
-          ..moveTo(x, y - 10)
-          ..lineTo(x + 10, y)
-          ..lineTo(x, y + 10)
-          ..lineTo(x - 10, y)
-          ..close();
-        canvas.drawPath(path, paint);
-      }
-    }
-    canvas.drawCircle(Offset(size.width, 0), 105, paint);
-    canvas.drawCircle(Offset(0, size.height), 105, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _AboutPatternPainter oldDelegate) => oldDelegate.dark != dark;
 }
 
 /// عدد المجلدات المحفوظة، لأغراض العرض السريع.

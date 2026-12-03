@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../services/search_index_service.dart';
@@ -110,9 +112,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     itemBuilder: (context, i) {
                       final hit = _hits[i];
                       final epubPath =
-                          '${indexDirectory(_index!)}'
-                          '${_index!.libraryDirectory.path.isEmpty ? '' : '/'}'
-                          '${hit.epubFile}';
+                          '${_index!.epubDirectory}${Platform.pathSeparator}${hit.epubFile}';
                       return ListTile(
                         title: Text(
                           hit.title,
@@ -152,8 +152,4 @@ class _SearchScreenState extends State<SearchScreen> {
     ),
   );
 
-  String indexDirectory(SearchIndexService service) =>
-      service.epubDirectory.endsWith('/')
-          ? service.epubDirectory
-          : '${service.epubDirectory}/';
 }

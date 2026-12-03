@@ -1,0 +1,80 @@
+name: Build and publish complete searchable library
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-library:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/epub-search-foundation
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install LibreOffice and conversion dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libreoffice-writer
+          python -m pip install -r scripts/requirements.txt
+
+      - name: Download all 121 original Word volumes
+        run: |
+          mkdir -p "${RUNNER_TEMP}/fiqh-input" "${RUNNER_TEMP}/fiqh-output"
+          for i in $(seq 1 121); do
+            if [ "$i" = "116" ]; then ext=docx; else ext=doc; fi
+            curl --fail --location --retry 5 --retry-delay 2 \
+              "https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-encyclopedia-v1.0/Alfiqh_${i}.${ext}" \
+              --output "${RUNNER_TEMP}/fiqh-input/Alfiqh_${i}.${ext}"
+          done
+
+      - name: Prepare official book titles
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          volumes = json.loads(Path('assets/volumes.json').read_text(encoding='utf-8'))
+          titles = {f"Alfiqh_{v['number']}.doc": v['title'] for v in volumes}
+          titles["Alfiqh_116.docx"] = next(v['title'] for v in volumes if v['number'] == 116)
+          Path("${RUNNER_TEMP}/titles.json").write_text(
+              json.dumps(titles, ensure_ascii=False), encoding='utf-8')
+          PY
+
+      - name: Convert every volume and build one complete search database
+        run: |
+          python scripts/build_library.py \
+            --input "${RUNNER_TEMP}/fiqh-input" \
+            --output "${RUNNER_TEMP}/fiqh-output" \
+            --titles "${RUNNER_TEMP}/titles.json"
+          python - <<'PY'
+          import sqlite3, os
+          from pathlib import Path
+          out = Path(os.environ['RUNNER_TEMP']) / 'fiqh-output'
+          with sqlite3.connect(out / 'search-index.sqlite') as db:
+              count = db.execute('SELECT COUNT(*) FROM books').fetchone()[0]
+          epubs = list(out.glob('Alfiqh_*.epub'))
+          if count != 121 or len(epubs) != 121:
+              raise SystemExit(f'Expected 121 volumes, got {count} DB rows and {len(epubs)} EPUB files')
+          print(f'Validated {count} searchable volumes')
+          PY
+
+      - name: Publish searchable database and 121 EPUB books as release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: fiqh-search-data-v1
+          name: Fiqh searchable library v1
+          body: Complete searchable text library generated from the 121 original Word volumes.
+          files: |
+            ${{ runner.temp }}/fiqh-output/search-index.sqlite
+            ${{ runner.temp }}/fiqh-output/Alfiqh_*.epub
+          overwrite_files: true
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

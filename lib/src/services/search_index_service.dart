@@ -28,7 +28,7 @@ class SearchIndexService {
 
   static const _databaseAsset = 'assets/fiqh-library/Alfiqh_1_pilot.db';
   static const _epubAsset = 'assets/fiqh-library/Alfiqh_1_pilot.epub';
-  static const _databaseName = 'Alfiqh_1_pilot.db';
+  static const _databaseName = 'Alfiqh_1_pilot_v2.db';
   static const _epubName = 'Alfiqh_1_pilot.epub';
 
   /// Copies the bundled pilot library once, then opens its local SQLite index.

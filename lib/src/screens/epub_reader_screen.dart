@@ -39,7 +39,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
         ),
         title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
-      body: EpubView(
+      body: SelectionArea(
+        child: EpubView(
         controller: _controller,
         onDocumentLoaded: (_) {
           if (_opened) return;
@@ -58,6 +59,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
             }
           });
         },
+        ),
       ),
     ),
   );

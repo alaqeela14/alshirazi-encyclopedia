@@ -34,9 +34,22 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _open() async {
-    try { _index = await SearchIndexService.openFromRemote(); }
-    catch (e) { _indexError = 'تعذّر تجهيز فهرس البحث: $e'; _error = _indexError; }
-    if (mounted) setState(() => _loading = false);
+    if (mounted) setState(() { _loading = true; _indexError = null; _error = null; });
+    try {
+      final opened = await SearchIndexService.openFromRemote();
+      if (!mounted) {
+        await opened.close();
+        return;
+      }
+      final previous = _index;
+      _index = opened;
+      await previous?.close();
+    } catch (e) {
+      _indexError = 'تعذّر تهيئة قاعدة البحث: $e';
+      _error = _indexError;
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   String get _hint => switch (_mode) {
@@ -153,12 +166,25 @@ class _SearchScreenState extends State<SearchScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
           child: SizedBox(width: double.infinity, child: FilledButton.icon(
-            onPressed: _loading || _searching ? null : _search,
+            onPressed: _loading || _searching || (_mode == _Mode.words && _index == null) ? null : _search,
             icon: const Icon(Icons.search), label: const Text('بحث'))),
         ),
         if (_searching || _openingBook) const LinearProgressIndicator(),
         if (_loading && _mode == _Mode.words)
           const Expanded(child: Center(child: CircularProgressIndicator()))
+        else if (_indexError != null && _mode == _Mode.words)
+          Expanded(child: Center(child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(_indexError!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _loading ? null : _open,
+                icon: const Icon(Icons.refresh),
+                label: const Text('إعادة تهيئة البحث'),
+              ),
+            ]),
+          )))
         else if (_error != null && _mode == _Mode.words)
           Expanded(child: Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!, textAlign: TextAlign.center))))
         else

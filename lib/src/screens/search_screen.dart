@@ -1,13 +1,18 @@
 import 'dart:io';
-
 import 'package:flutter/material.dart';
-
+import '../models/volume.dart';
+import '../services/catalog_service.dart';
+import '../services/library_service.dart';
 import '../services/search_index_service.dart';
 import 'epub_reader_screen.dart';
+import 'reader_screen.dart';
+
+enum _Mode { names, words, page, number }
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
-
+  const SearchScreen({super.key, required this.catalog, required this.library});
+  final CatalogService catalog;
+  final LibraryService library;
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
@@ -15,45 +20,74 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   SearchIndexService? _index;
   final _query = TextEditingController();
-  List<SearchHit> _hits = const [];
-  bool _loading = true;
-  bool _searching = false;
-  String? _error;
+  _Mode _mode = _Mode.words;
+  int? _volumeNumber;
+  List<SearchHit> _hits = [];
+  List<Volume> _volumes = [];
+  bool _loading = true, _searching = false;
+  String? _error, _message;
 
   @override
   void initState() {
     super.initState();
-    _openIndex();
+    _volumeNumber = widget.catalog.volumes.isEmpty ? null : widget.catalog.volumes.first.number;
+    _open();
   }
 
-  Future<void> _openIndex() async {
-    try {
-      _index = await SearchIndexService.openFromAssets();
-    } catch (e) {
-      _error = 'تعذّر تجهيز ملفات البحث التجريبية: $e';
-    }
+  Future<void> _open() async {
+    try { _index = await SearchIndexService.openFromAssets(); }
+    catch (e) { _error = 'تعذّر تجهيز فهرس البحث: $e'; }
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _search(String value) async {
-    final index = _index;
-    if (index == null) return;
-    setState(() => _searching = true);
+  String get _hint => switch (_mode) {
+    _Mode.names => 'اكتب اسم الكتاب أو عنوانه',
+    _Mode.words => 'اكتب الكلمة المراد البحث عنها',
+    _Mode.page => 'أدخل رقم الصفحة',
+    _Mode.number => 'أدخل رقم الموسوعة',
+  };
+
+  Future<void> _search() async {
+    FocusScope.of(context).unfocus();
+    final q = _query.text.trim();
+    if (q.isEmpty) { setState(() => _message = 'أدخل عبارة البحث أولاً'); return; }
+    setState(() { _searching = true; _error = null; _message = null; _hits = []; _volumes = []; });
     try {
-      final hits = await index.search(value);
-      if (mounted) setState(() => _hits = hits);
-    } catch (e) {
-      if (mounted) setState(() => _error = 'تعذّر تنفيذ البحث: $e');
-    }
+      switch (_mode) {
+        case _Mode.words:
+          if (_index == null) throw StateError(_error ?? 'فهرس البحث غير جاهز');
+          _hits = await _index!.search(q);
+          if (_hits.isEmpty) _message = 'لا توجد نتائج في الكتب المجهزة حالياً';
+        case _Mode.names:
+          _volumes = widget.catalog.search(q);
+          if (_volumes.isEmpty) _message = 'لا توجد كتب بهذا الاسم';
+        case _Mode.number:
+          final v = int.tryParse(q);
+          final found = v == null ? null : widget.catalog.byNumber(v);
+          if (found != null) _volumes = [found];
+          else _message = 'لم نعثر على موسوعة بهذا الرقم';
+        case _Mode.page:
+          final page = int.tryParse(q);
+          final found = _volumeNumber == null ? null : widget.catalog.byNumber(_volumeNumber!);
+          if (page == null || page < 1) _message = 'أدخل رقم صفحة صحيحاً';
+          else if (found == null) _message = 'اختر رقم الموسوعة أولاً';
+          else { _volumes = [found]; _message = 'اضغط على الكتاب لفتحه، ثم انتقل إلى الصفحة المطلوبة ($page)'; }
+      }
+    } catch (e) { _error = 'تعذّر تنفيذ البحث: $e'; }
     if (mounted) setState(() => _searching = false);
   }
 
-  @override
-  void dispose() {
-    _query.dispose();
-    _index?.close();
-    super.dispose();
+  void _openHit(SearchHit hit) {
+    final path = '${_index!.epubDirectory}${Platform.pathSeparator}${hit.epubFile}';
+    Navigator.push(context, MaterialPageRoute(builder: (_) => ReaderScreen(title: hit.title, epubPath: path, pageNumber: hit.pageNumber)));
   }
+
+  void _openVolume(Volume v) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => ReaderScreen(volume: v, library: widget.library)));
+  }
+
+  @override
+  void dispose() { _query.dispose(); _index?.close(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) => Directionality(
@@ -62,94 +96,68 @@ class _SearchScreenState extends State<SearchScreen> {
       appBar: AppBar(title: const Text('البحث في الموسوعة')),
       body: Column(children: [
         Padding(
-          padding: const EdgeInsets.all(14),
-          child: TextField(
-            controller: _query,
-            autofocus: true,
-            textInputAction: TextInputAction.search,
-            onSubmitted: _search,
-            decoration: InputDecoration(
-              hintText: 'ابحث في جميع المجلدات…',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                icon: const Icon(Icons.clear),
-                onPressed: () {
-                  _query.clear();
-                  setState(() => _hits = const []);
-                },
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+          child: DropdownButtonFormField<_Mode>(
+            value: _mode,
+            decoration: const InputDecoration(labelText: 'نوع البحث', prefixIcon: Icon(Icons.tune), border: OutlineInputBorder()),
+            items: const [
+              DropdownMenuItem(value: _Mode.names, child: Text('بحث بأسماء الكتب')),
+              DropdownMenuItem(value: _Mode.words, child: Text('بحث بالكلمة داخل الكتب')),
+              DropdownMenuItem(value: _Mode.page, child: Text('بحث برقم الصفحة')),
+              DropdownMenuItem(value: _Mode.number, child: Text('بحث برقم الموسوعة')),
+            ],
+            onChanged: (v) => setState(() { _mode = v ?? _Mode.words; _query.clear(); _hits = []; _volumes = []; _message = null; _error = null; }),
           ),
         ),
+        if (_mode == _Mode.page)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            child: DropdownButtonFormField<int>(
+              value: _volumeNumber, isExpanded: true,
+              decoration: const InputDecoration(labelText: 'اختر رقم الموسوعة', border: OutlineInputBorder()),
+              items: widget.catalog.volumes.map((v) => DropdownMenuItem(value: v.number, child: Text('الموسوعة ${v.number} — ${v.shortTitle}', overflow: TextOverflow.ellipsis))).toList(),
+              onChanged: (v) => setState(() => _volumeNumber = v),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+          child: TextField(
+            controller: _query, autofocus: true,
+            keyboardType: (_mode == _Mode.page || _mode == _Mode.number) ? TextInputType.number : TextInputType.text,
+            textInputAction: TextInputAction.search, onSubmitted: (_) => _search(),
+            decoration: InputDecoration(hintText: _hint, prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(icon: const Icon(Icons.clear), onPressed: () { _query.clear(); setState(() { _hits = []; _volumes = []; _message = null; }); }),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+          child: SizedBox(width: double.infinity, child: FilledButton.icon(
+            onPressed: _loading || _searching ? null : _search,
+            icon: const Icon(Icons.search), label: const Text('بحث'))),
+        ),
         if (_searching) const LinearProgressIndicator(),
-        if (_loading)
+        if (_loading && _mode == _Mode.words)
           const Expanded(child: Center(child: CircularProgressIndicator()))
         else if (_error != null)
-          Expanded(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Text(_error!, textAlign: TextAlign.center),
-              ),
-            ),
-          )
+          Expanded(child: Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!, textAlign: TextAlign.center))))
         else
-          Expanded(
-            child: _hits.isEmpty
-                ? Center(
-                    child: Text(
-                      _query.text.isEmpty
-                          ? 'اكتب عبارة للبحث في جميع المجلدات'
-                          : 'لا توجد نتائج مطابقة',
-                    ),
-                  )
-                : ListView.separated(
-                    itemCount: _hits.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (context, i) {
-                      final hit = _hits[i];
-                      final epubPath =
-                          '${_index!.epubDirectory}${Platform.pathSeparator}${hit.epubFile}';
-                      return ListTile(
-                        title: Text(
-                          hit.title,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 5),
-                          child: Text(
-                            hit.excerpt,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        trailing: Text(
-                          'ص ${hit.pageNumber}',
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => ReaderScreen(
-                                title: hit.title,
-                                epubPath: epubPath,
-                                pageNumber: hit.pageNumber,
-                              ),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
-          ),
+          Expanded(child: _hits.isNotEmpty
+            ? ListView.separated(
+                itemCount: _hits.length, separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (_, i) { final h = _hits[i]; return ListTile(
+                  title: Text(h.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(h.excerpt, maxLines: 3, overflow: TextOverflow.ellipsis),
+                  trailing: Text('ص ${h.pageNumber}'), onTap: () => _openHit(h)); })
+            : _volumes.isNotEmpty
+              ? ListView.separated(
+                  itemCount: _volumes.length, separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (_, i) { final v = _volumes[i]; return ListTile(
+                    leading: const Icon(Icons.menu_book), title: Text(v.title),
+                    subtitle: Text('رقم الموسوعة: ${v.number}'), trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                    onTap: () => _openVolume(v)); })
+              : Center(child: Text(_message ?? 'اختر نوع البحث واكتب ما تريد البحث عنه'))),
       ]),
     ),
   );
-
 }

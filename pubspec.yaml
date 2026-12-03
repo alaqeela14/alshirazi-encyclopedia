@@ -28,6 +28,7 @@ flutter:
   assets:
     - assets/volumes.json
     - assets/fiqh_logo.webp
+    - assets/fiqh-library/
     - splash_screen.jpg
     - app_header.jpg
 

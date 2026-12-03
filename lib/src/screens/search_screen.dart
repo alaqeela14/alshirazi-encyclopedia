@@ -4,8 +4,8 @@ import '../models/volume.dart';
 import '../services/catalog_service.dart';
 import '../services/library_service.dart';
 import '../services/search_index_service.dart';
-import 'epub_reader_screen.dart';
-import 'reader_screen.dart';
+import 'epub_reader_screen.dart' as epub;
+import 'reader_screen.dart' as pdf;
 
 enum _Mode { names, words, page, number }
 
@@ -83,11 +83,11 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _openHit(SearchHit hit) {
     final path = '${_index!.epubDirectory}${Platform.pathSeparator}${hit.epubFile}';
-    Navigator.push(context, MaterialPageRoute(builder: (_) => ReaderScreen(title: hit.title, epubPath: path, pageNumber: hit.pageNumber)));
+    Navigator.push(context, MaterialPageRoute(builder: (_) => epub.ReaderScreen(title: hit.title, epubPath: path, pageNumber: hit.pageNumber)));
   }
 
   void _openVolume(Volume v) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => ReaderScreen(volume: v, library: widget.library, initialPage: _mode == _Mode.page ? (int.tryParse(_query.text.trim()) ?? 1) : 1)));
+    Navigator.push(context, MaterialPageRoute(builder: (_) => pdf.ReaderScreen(volume: v, library: widget.library, initialPage: _mode == _Mode.page ? (int.tryParse(_query.text.trim()) ?? 1) : 1)));
   }
 
   @override

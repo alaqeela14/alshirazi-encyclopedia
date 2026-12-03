@@ -1,0 +1,53 @@
+import 'package:sqflite/sqflite.dart';
+
+class SearchHit {
+  const SearchHit({required this.bookId, required this.title, required this.epubFile, required this.pageNumber, required this.excerpt});
+  final int bookId;
+  final String title;
+  final String epubFile;
+  final int pageNumber;
+  final String excerpt;
+}
+
+class SearchIndexService {
+  SearchIndexService._(this._db);
+  final Database _db;
+
+  static Future<SearchIndexService> open(String databasePath) async =>
+      SearchIndexService._(await openDatabase(databasePath, readOnly: true));
+
+  static String normalizeArabic(String value) {
+    var s = value;
+    const marks = '\u064B\u064C\u064D\u064E\u064F\u0650\u0651\u0652\u0653\u0654\u0655\u0656\u0657\u0658\u0659\u065A\u065B\u065C\u065D\u065E\u065F\u0670';
+    for (final rune in marks.runes) {
+      s = s.replaceAll(String.fromCharCode(rune), '');
+    }
+    s = s.replaceAll('\u0640', '');
+    s = s.replaceAll(RegExp('[إأآٱ]'), 'ا').replaceAll('ى', 'ي');
+    s = s.replaceAll(RegExp('صلوة'), 'صلاة').replaceAll('ة', 'ه');
+    return s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
+  }
+
+  Future<List<SearchHit>> search(String query, {int limit = 100}) async {
+    final normalized = normalizeArabic(query);
+    if (normalized.isEmpty) return const [];
+    final rows = await _db.rawQuery('''
+      SELECT s.book_id, b.title, b.epub_file, s.page_number,
+             snippet(search_index, 0, '', '', ' … ', 18) AS excerpt
+      FROM search_index AS s
+      JOIN books AS b ON b.book_id = s.book_id
+      WHERE search_index.normalized MATCH ?
+      ORDER BY bm25(search_index)
+      LIMIT ?
+    ''', [normalized, limit]);
+    return rows.map((r) => SearchHit(
+      bookId: r['book_id'] as int,
+      title: r['title'] as String,
+      epubFile: r['epub_file'] as String,
+      pageNumber: int.parse('${r['page_number']}'),
+      excerpt: r['excerpt'] as String? ?? '',
+    )).toList(growable: false);
+  }
+
+  Future<void> close() => _db.close();
+}

@@ -26,11 +26,12 @@ class SearchIndexService {
   final Database _db;
   final Directory libraryDirectory;
 
-  // Search data is hosted as a separate GitHub Release so the APK stays small.
   static const _releaseBase =
       'https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-search-data-v1';
   static const _databaseName = 'search-index.sqlite';
 
+  /// Downloads (when needed), validates, and opens the complete 121-volume index.
+  /// A stale or truncated local database is removed and downloaded again once.
   static Future<SearchIndexService> openFromRemote() async {
     final documents = await getApplicationDocumentsDirectory();
     final libraryDirectory = Directory(
@@ -44,18 +45,52 @@ class SearchIndexService {
     final databaseFile = File(
       '${libraryDirectory.path}${Platform.pathSeparator}$_databaseName',
     );
-    if (!await databaseFile.exists() || await databaseFile.length() == 0) {
-      await _download('$_releaseBase/search-index.sqlite', databaseFile);
+    await libraryDirectory.create(recursive: true);
+
+    if (await databaseFile.exists() && await databaseFile.length() > 0) {
+      try {
+        final db = await _openAndValidate(databaseFile);
+        return SearchIndexService._(db, libraryDirectory);
+      } catch (_) {
+        // A previous interrupted/old download must not be treated as a valid index.
+        await databaseFile.delete();
+      }
     }
 
-    final db = await openDatabase(databaseFile.path, readOnly: true);
-    return SearchIndexService._(db, libraryDirectory);
+    await _download('$_releaseBase/$_databaseName', databaseFile);
+    try {
+      final db = await _openAndValidate(databaseFile);
+      return SearchIndexService._(db, libraryDirectory);
+    } catch (e) {
+      if (await databaseFile.exists()) await databaseFile.delete();
+      throw StateError('تم تنزيل ملف البحث، لكن تعذّر التحقق من قاعدة البيانات: $e');
+    }
+  }
+
+  static Future<Database> _openAndValidate(File file) async {
+    final db = await openDatabase(file.path, readOnly: true);
+    try {
+      final tables = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('books', 'search_index')",
+      );
+      final names = tables.map((row) => row['name']).toSet();
+      if (!names.contains('books') || !names.contains('search_index')) {
+        throw const FormatException('قاعدة البحث لا تحتوي على جداول الكتب والفهرس المطلوبة');
+      }
+      await db.rawQuery('SELECT book_id, title, epub_file FROM books LIMIT 1');
+      await db.rawQuery('SELECT book_id, page_number, normalized FROM search_index LIMIT 1');
+      return db;
+    } catch (_) {
+      await db.close();
+      rethrow;
+    }
   }
 
   static Future<void> _download(String url, File destination) async {
     final temporary = File('${destination.path}.download');
     final client = http.Client();
     try {
+      if (await temporary.exists()) await temporary.delete();
       final request = http.Request('GET', Uri.parse(url));
       final response = await client.send(request);
       if (response.statusCode != 200) {

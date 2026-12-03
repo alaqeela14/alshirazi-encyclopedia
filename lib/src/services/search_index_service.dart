@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -26,14 +26,12 @@ class SearchIndexService {
   final Database _db;
   final Directory libraryDirectory;
 
-  static const _databaseAsset = 'assets/fiqh-library/Alfiqh_1_pilot.db';
-  static const _epubAsset = 'assets/fiqh-library/Alfiqh_1_pilot.epub';
-  static const _databaseName = 'Alfiqh_1_pilot_v2.db';
-  static const _epubName = 'Alfiqh_1_pilot.epub';
+  // Search data is hosted as a separate GitHub Release so the APK stays small.
+  static const _releaseBase =
+      'https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-search-data-v1';
+  static const _databaseName = 'fiqh-search-index-v1.sqlite';
 
-  /// Copies the bundled pilot library once, then opens its local SQLite index.
-  /// Files are written to a temporary path first to avoid leaving partial copies.
-  static Future<SearchIndexService> openFromAssets() async {
+  static Future<SearchIndexService> openFromRemote() async {
     final documents = await getApplicationDocumentsDirectory();
     final libraryDirectory = Directory(
       '${documents.path}${Platform.pathSeparator}fiqh-library',
@@ -46,32 +44,48 @@ class SearchIndexService {
     final databaseFile = File(
       '${libraryDirectory.path}${Platform.pathSeparator}$_databaseName',
     );
-    final epubFile = File(
-      '${epubDirectory.path}${Platform.pathSeparator}$_epubName',
-    );
-
-    await _copyAssetIfMissing(_databaseAsset, databaseFile);
-    await _copyAssetIfMissing(_epubAsset, epubFile);
+    if (!await databaseFile.exists() || await databaseFile.length() == 0) {
+      await _download('$_releaseBase/search-index.sqlite', databaseFile);
+    }
 
     final db = await openDatabase(databaseFile.path, readOnly: true);
     return SearchIndexService._(db, libraryDirectory);
   }
 
-  static Future<void> _copyAssetIfMissing(
-    String assetPath,
-    File destination,
-  ) async {
-    if (await destination.exists() && await destination.length() > 0) return;
+  static Future<void> _download(String url, File destination) async {
+    final temporary = File('${destination.path}.download');
+    final client = http.Client();
+    try {
+      final request = http.Request('GET', Uri.parse(url));
+      final response = await client.send(request);
+      if (response.statusCode != 200) {
+        throw HttpException('تعذّر تنزيل ملف البحث (HTTP ${response.statusCode})');
+      }
+      final sink = temporary.openWrite();
+      await response.stream.pipe(sink);
+      if (!await temporary.exists() || await temporary.length() == 0) {
+        throw const FileSystemException('ملف التنزيل فارغ');
+      }
+      if (await destination.exists()) await destination.delete();
+      await temporary.rename(destination.path);
+    } catch (_) {
+      if (await temporary.exists()) await temporary.delete();
+      rethrow;
+    } finally {
+      client.close();
+    }
+  }
 
-    final data = await rootBundle.load(assetPath);
-    final bytes = data.buffer.asUint8List(
-      data.offsetInBytes,
-      data.lengthInBytes,
+  Future<String> ensureEpub(String fileName) async {
+    final directory = Directory(
+      '${libraryDirectory.path}${Platform.pathSeparator}epub',
     );
-    final temporary = File('${destination.path}.tmp');
-    await temporary.writeAsBytes(bytes, flush: true);
-    if (await destination.exists()) await destination.delete();
-    await temporary.rename(destination.path);
+    await directory.create(recursive: true);
+    final file = File('${directory.path}${Platform.pathSeparator}$fileName');
+    if (!await file.exists() || await file.length() == 0) {
+      await _download('$_releaseBase/$fileName', file);
+    }
+    return file.path;
   }
 
   String get epubDirectory =>
@@ -101,7 +115,7 @@ class SearchIndexService {
       WHERE s.normalized LIKE ?
       ORDER BY s.book_id, s.page_number
       LIMIT ?
-    ''', [normalized, '%' + normalized + '%', limit]);
+    ''', [normalized, '%$normalized%', limit]);
 
     return rows.map((r) => SearchHit(
       bookId: r['book_id'] as int,

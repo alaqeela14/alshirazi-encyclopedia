@@ -83,7 +83,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _openVolume(Volume v) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => ReaderScreen(volume: v, library: widget.library)));
+    Navigator.push(context, MaterialPageRoute(builder: (_) => ReaderScreen(volume: v, library: widget.library, initialPage: _mode == _Mode.page ? (int.tryParse(_query.text.trim()) ?? 1) : 1)));
   }
 
   @override

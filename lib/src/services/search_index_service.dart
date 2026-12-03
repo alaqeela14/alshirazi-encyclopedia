@@ -95,13 +95,13 @@ class SearchIndexService {
     if (normalized.isEmpty) return const [];
     final rows = await _db.rawQuery('''
       SELECT s.book_id, b.title, b.epub_file, s.page_number,
-             snippet(search_index, 0, '', '', ' … ', 18) AS excerpt
+             substr(s.text, max(1, instr(s.normalized, ?) - 70), 180) AS excerpt
       FROM search_index AS s
       JOIN books AS b ON b.book_id = s.book_id
-      WHERE search_index.normalized MATCH ?
-      ORDER BY bm25(search_index)
+      WHERE s.normalized LIKE ?
+      ORDER BY s.book_id, s.page_number
       LIMIT ?
-    ''', [normalized, limit]);
+    ''', [normalized, '%' + normalized + '%', limit]);
 
     return rows.map((r) => SearchHit(
       bookId: r['book_id'] as int,

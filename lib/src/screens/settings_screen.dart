@@ -566,9 +566,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           title: const Text('إعادة ضبط الإعدادات؟'),
-          content: const Text(
-            'سيُعاد المظهر إلى الوضع النهاري. لن تُحذف الكتب المحمّلة أو ملفاتها.',
-          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),

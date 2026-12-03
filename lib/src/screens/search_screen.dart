@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../services/search_index_service.dart';
-import 'reader_screen.dart';
+import 'epub_reader_screen.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key, required this.databasePath, required this.epubDirectory});

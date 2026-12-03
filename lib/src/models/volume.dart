@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 /// نموذج بيانات المجلد كما يرد في `assets/volumes.json`.
 class Volume {
   const Volume({

@@ -58,20 +58,24 @@ class _SearchScreenState extends State<SearchScreen> {
           if (_index == null) throw StateError(_error ?? 'فهرس البحث غير جاهز');
           _hits = await _index!.search(q);
           if (_hits.isEmpty) _message = 'لا توجد نتائج في الكتب المجهزة حالياً';
+          break;
         case _Mode.names:
           _volumes = widget.catalog.search(q);
           if (_volumes.isEmpty) _message = 'لا توجد كتب بهذا الاسم';
+          break;
         case _Mode.number:
           final v = int.tryParse(q);
           final found = v == null ? null : widget.catalog.byNumber(v);
           if (found != null) _volumes = [found];
           else _message = 'لم نعثر على موسوعة بهذا الرقم';
+          break;
         case _Mode.page:
           final page = int.tryParse(q);
           final found = _volumeNumber == null ? null : widget.catalog.byNumber(_volumeNumber!);
           if (page == null || page < 1) _message = 'أدخل رقم صفحة صحيحاً';
           else if (found == null) _message = 'اختر رقم الموسوعة أولاً';
           else { _volumes = [found]; _message = 'اضغط على الكتاب لفتحه، ثم انتقل إلى الصفحة المطلوبة ($page)'; }
+          break;
       }
     } catch (e) { _error = 'تعذّر تنفيذ البحث: $e'; }
     if (mounted) setState(() => _searching = false);
@@ -139,7 +143,7 @@ class _SearchScreenState extends State<SearchScreen> {
         if (_searching) const LinearProgressIndicator(),
         if (_loading && _mode == _Mode.words)
           const Expanded(child: Center(child: CircularProgressIndicator()))
-        else if (_error != null)
+        else if (_error != null && _mode == _Mode.words)
           Expanded(child: Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!, textAlign: TextAlign.center))))
         else
           Expanded(child: _hits.isNotEmpty

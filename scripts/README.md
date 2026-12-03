@@ -1,45 +1,52 @@
-# Book conversion and search-index builder
+# تحويل ملفات Word وبناء البحث غير المتصل
 
-This offline preparation tool converts the legacy Word collection into RTL HTML
-books and a single SQLite FTS5 database. It is intentionally separate from the
-Flutter runtime during the pilot phase.
+يحوّل السكربت ملفات DOC/DOCX إلى ملف EPUB مستقل لكل مجلد، وينشئ قاعدة SQLite واحدة بفهرسة FTS5.
 
-## Requirements
+## المتطلبات
 
 - Python 3.10+
-- `python-docx`
-- SQLite built with FTS5 (the standard Python builds on supported desktop OSes
-  normally include it)
-- LibreOffice for legacy `.doc` conversion
+- LibreOffice لتحويل DOC القديم إلى DOCX
+- SQLite مفعّل فيه FTS5
+- الحزم في `requirements.txt`، ومنها `python-docx` و`ebooklib`
 
-Install:
+التثبيت:
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install -r scripts/requirements.txt
 ```
 
-## Run
-
-Put a test volume (and optionally its matching PDF for later visual comparison)
-in a folder, then run:
+## التشغيل
 
 ```bash
 python scripts/build_library.py --input ./word-sample --output ./pilot-output
 ```
 
-The output contains `books/volume-NNN.html`, `search-index.sqlite`, and
-`build-report.json`.
+المخرجات: `Alfiqh_N.epub` لكل ملف، و`search-index.sqlite`، و`build-report.json`.
 
-## Important pagination limitation
+## فواصل الصفحات والمراسي
 
-The builder records stable paragraph anchors, not invented printed page
-numbers. Word's rendered pagination can change with fonts and page settings.
-Before displaying original page numbers or replacing the PDF reader, compare
-the converted pilot volume with its matching reference PDF and establish a
-verified page-to-paragraph map. The Flutter app's existing PDF reader remains
-unchanged during this pilot.
+يقرأ السكربت فواصل Word الصريحة `w:br w:type="page"`، ويبدأ قسماً جديداً عند كل فاصل، مع مرساة `<a id="page-X"></a>`. كل قسم صفحة يصبح عنصراً مستقلاً في EPUB spine، ما يسمح لقارئ EPUB بالقفز إلى عنصر الصفحة المقابل.
 
-The FTS table stores both the original Arabic text and a normalized search
-field. The same normalization is applied to the query by the eventual search
-service. FTS5's tokenizer is used for indexing; the normalized field is
-retained for future tokenizer/query tuning.
+**قيد مهم:** هذه أرقام تسلسلية للفواصل الصريحة فقط. لا تمثل تلقائياً ترقيم الصفحات المطبوعة، ولا تشمل الصفحات التي تتولد بسبب تدفق النص أو اختلاف الخطوط. كما أن فواصل الصفحات داخل الجداول تحتاج معالجة مستقلة. يجب مقارنة المخرجات مع PDF الأصلي قبل اعتمادها.
+
+## اتجاه العربية
+
+تُنشأ صفحات XHTML بسمات `lang="ar"` و`dir="rtl"`، ويُضبط اتجاه الحزمة في `content.opf` إلى RTL ولغتها العربية.
+
+## قاعدة البحث
+
+الجدول `books` يربط رقم المجلد بعنوانه واسم ملف EPUB. ويحتوي `search_index` على النص الأصلي، والنص المطبع، ورقم الصفحة، والمرساة.
+
+مثال:
+
+```sql
+SELECT book_id, page_number, text
+FROM search_index
+WHERE normalized MATCH 'الصلاه';
+```
+
+تُطبّق دالة التطبيع على عبارة البحث قبل تمريرها إلى FTS5. النص الأصلي لا يتغير، ويستخدم لعرض مقتطف النتيجة.
+
+## حالة تكامل Flutter
+
+أضيفت شاشة البحث وخدمة SQLite وقارئ EPUB تجريبي في الفرع، لكن قاعدة البيانات وملفات EPUB لا تُضمّن تلقائياً في APK بعد. يلزم تحديد آلية تنزيل/تثبيت هذه الملفات، ثم اختبار توافق حزمة EPUB مع محرك Flutter على Android قبل استبدال قارئ PDF.

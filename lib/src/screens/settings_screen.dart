@@ -950,6 +950,59 @@ class AboutAppScreen extends StatelessWidget {
                 textAlign: TextAlign.justify,
                 style: TextStyle(fontSize: 15, height: 1.9),
               ),
+              const SizedBox(height: 22),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF2E4BC),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFCBB477), width: 1.2),
+                ),
+                child: const Column(
+                  children: [
+                    Text(
+                      'إهداء ثواب هذا العمل',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Color(0xFF6B5727),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    SizedBox(height: 9),
+                    Text.rich(
+                      TextSpan(
+                        style: TextStyle(
+                          color: Color(0xFF30352F),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          height: 1.5,
+                        ),
+                        children: [
+                          TextSpan(text: 'إلى روح الحاج عبدالخالق محمد عياش '),
+                          TextSpan(
+                            text: '(رحمه الله)',
+                            style: TextStyle(fontSize: 10),
+                          ),
+                        ],
+                      ),
+                      textAlign: TextAlign.center,
+                      textDirection: TextDirection.rtl,
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'إلى روحه، رحم الله من يقرأ سورة الفاتحة وسورة الإخلاص، مع الصلاة على محمد وآله (عليهم الصلاة والسلام).',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Color(0xFF505047),
+                        fontSize: 11.5,
+                        height: 1.65,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 24),
               const Text(
                 'جميع الحقوق محفوظة\nمؤسسة العقيلة الثقافية الخيرية',

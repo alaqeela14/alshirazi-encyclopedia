@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze Dart sources
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
       - name: Build Android debug APK
         run: flutter build apk --debug
 

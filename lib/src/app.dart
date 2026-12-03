@@ -186,7 +186,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   Future<void> _openFullTextSearch() async {
     await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const SearchScreen()),
+      MaterialPageRoute(builder: (_) => SearchScreen(catalog: widget.catalog, library: _library)),
     );
   }
 
@@ -270,17 +270,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                 ),
                 const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.search_rounded),
-                  title: const Text('البحث في الموسوعة',
-                    textAlign: TextAlign.right,
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                  dense: true,
-                  onTap: () {
-                    _scaffoldKey.currentState?.closeDrawer();
-                    _openFullTextSearch();
-                  },
-                ),
                 _DrawerEntry(title: 'الرئيسية', onTap: () {
                   _scaffoldKey.currentState?.closeDrawer();
                   setState(() => _downloadedOnly = false);
@@ -333,6 +322,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           hintText: 'ابحث عن مجلد أو عنوان...',
                           hintStyle: TextStyle(fontSize: 12),
                           prefixIcon: const Icon(Icons.search_rounded, size: 22),
+                          suffixIcon: IconButton(
+                            tooltip: 'خيارات البحث',
+                            icon: const Icon(Icons.manage_search_rounded, size: 23),
+                            onPressed: _openFullTextSearch,
+                          ),
                           suffixIcon: _query.isEmpty ? null : IconButton(
                             tooltip: 'مسح',
                             icon: const Icon(Icons.close, size: 18),

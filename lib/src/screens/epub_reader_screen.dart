@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:epub_view/epub_view.dart';
 import 'package:flutter/material.dart';
 
@@ -20,7 +22,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = EpubController(document: EpubDocument.openFile(widget.epubPath));
+    _controller = EpubController(document: EpubDocument.openFile(File(widget.epubPath)));
   }
   @override
   void dispose() { _controller.dispose(); super.dispose(); }

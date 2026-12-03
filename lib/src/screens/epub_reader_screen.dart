@@ -1,8 +1,9 @@
 import 'package:epub_view/epub_view.dart';
 import 'package:flutter/material.dart';
 
-/// Each explicit Word page break is emitted as one EPUB spine item.
-/// Therefore pageNumber-1 selects the generated page-N section in the spine.
+/// The converter creates one EPUB chapter for each sequential Word page segment.
+/// epub_view scroll indexes paragraphs, not spine items, so use the TOC chapter's
+/// startIndex to land at the first paragraph belonging to the requested page.
 class ReaderScreen extends StatefulWidget {
   const ReaderScreen({super.key, required this.title, required this.epubPath, required this.pageNumber});
   final String title;
@@ -35,7 +36,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
           if (_opened) return;
           _opened = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _controller.jumpTo(index: (widget.pageNumber - 1).clamp(0, 1000000));
+            if (!mounted) return;
+            var targetIndex = widget.pageNumber - 1;
+            for (final chapter in _controller.tableOfContents()) {
+              if (chapter.title?.trim() == 'الصفحة ${widget.pageNumber}') {
+                targetIndex = chapter.startIndex;
+                break;
+              }
+            }
+            _controller.jumpTo(index: targetIndex.clamp(0, 1000000));
           });
         },
       ),

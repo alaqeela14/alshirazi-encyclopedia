@@ -61,14 +61,12 @@ jobs:
           python-version: '3.12'
 
       - name: Install DOC conversion and Python dependencies
-        if: steps.pilot.outputs.needed == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libreoffice-writer
           python -m pip install -r scripts/requirements.txt
 
       - name: Generate pilot EPUB and SQLite index from the released Word volume
-        if: steps.pilot.outputs.needed == 'true'
         run: |
           mkdir -p "${RUNNER_TEMP}/fiqh-input" "${RUNNER_TEMP}/fiqh-output"
           curl --fail --location --retry 3 \

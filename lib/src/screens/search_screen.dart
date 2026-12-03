@@ -61,8 +61,8 @@ class _SearchScreenState extends State<SearchScreen> {
     _Mode.number => 'أدخل رقم الموسوعة',
   };
 
-  Future<void> _search() async {
-    FocusScope.of(context).unfocus();
+  Future<void> _search({bool unfocus = true}) async {
+    if (unfocus) FocusScope.of(context).unfocus();
     final q = _query.text.trim();
     if (q.isEmpty) { setState(() => _message = 'أدخل عبارة البحث أولاً'); return; }
     setState(() { _searching = true; _message = null; _hits = []; _volumes = []; });
@@ -104,7 +104,7 @@ class _SearchScreenState extends State<SearchScreen> {
       return;
     }
     _debounce = Timer(const Duration(milliseconds: 250), () {
-      if (mounted) _search();
+      if (mounted) _search(unfocus: false);
     });
     setState(() {});
   }

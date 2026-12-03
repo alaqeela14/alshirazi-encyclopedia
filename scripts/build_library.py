@@ -38,19 +38,32 @@ def paragraph_pages(p):
     return chunks
 
 def extract_pages(path: Path):
+    from docx.text.paragraph import Paragraph
+    from docx.table import Table
     doc = Document(str(path)); pages = [[]]
-    for p in doc.paragraphs:
+
+    def add_paragraph(p):
         chunks = paragraph_pages(p)
         for idx, chunk in enumerate(chunks):
             if chunk.strip():
                 tag = "h" if p.style and p.style.name.lower().startswith("heading") else "p"
                 pages[-1].append((tag, chunk.strip()))
-            if idx < len(chunks)-1: pages.append([])
-    for table in doc.tables:
-        for row in table.rows:
-            value = " | ".join(c.text.strip() for c in row.cells if c.text.strip())
-            if value: pages[-1].append(("p", value))
-    while len(pages)>1 and not pages[-1]: pages.pop()
+            if idx < len(chunks)-1:
+                pages.append([])
+
+    # Walk top-level blocks in document order instead of appending tables at
+    # the end. Page breaks inside table cells are also read paragraph-by-paragraph.
+    for child in doc.element.body.iterchildren():
+        if child.tag == W_NS + "p":
+            add_paragraph(Paragraph(child, doc))
+        elif child.tag == W_NS + "tbl":
+            table = Table(child, doc)
+            for row in table.rows:
+                for cell in row.cells:
+                    for p in cell.paragraphs:
+                        add_paragraph(p)
+    while len(pages)>1 and not pages[-1]:
+        pages.pop()
     return doc, pages
 
 def build_epub(number: int, pages, title: str, out: Path):

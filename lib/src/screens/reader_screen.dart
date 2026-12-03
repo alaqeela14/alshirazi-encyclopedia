@@ -214,6 +214,91 @@ class _PdfReaderScreenState extends State<_PdfReaderScreen> {
     super.dispose();
   }
 
+  Future<void> _goToPage() async {
+    final totalPages = _controller.pagesCount;
+    if (totalPages == null || totalPages < 1) return;
+
+    final input = TextEditingController();
+    String? errorText;
+
+    final selectedPage = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('الانتقال إلى صفحة'),
+            content: TextField(
+              controller: input,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: false,
+                signed: false,
+              ),
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.center,
+              decoration: InputDecoration(
+                hintText: 'أدخل رقم الصفحة',
+                helperText: 'عدد صفحات الكتاب: $totalPages',
+                errorText: errorText,
+                border: const OutlineInputBorder(),
+              ),
+              onSubmitted: (_) {
+                final page = _parsePageNumber(input.text);
+                if (page != null && page >= 1 && page <= totalPages) {
+                  Navigator.pop(dialogContext, page);
+                } else {
+                  setDialogState(() {
+                    errorText = 'أدخل رقمًا من 1 إلى $totalPages';
+                  });
+                }
+              },
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('إلغاء'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final page = _parsePageNumber(input.text);
+                  if (page != null && page >= 1 && page <= totalPages) {
+                    Navigator.pop(dialogContext, page);
+                  } else {
+                    setDialogState(() {
+                      errorText = 'أدخل رقمًا من 1 إلى $totalPages';
+                    });
+                  }
+                },
+                child: const Text('انتقال'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    input.dispose();
+    if (selectedPage != null && mounted) {
+      _controller.jumpToPage(selectedPage);
+    }
+  }
+
+  int? _parsePageNumber(String value) {
+    final normalized = value.trim()
+        .replaceAll('٠', '0').replaceAll('١', '1')
+        .replaceAll('٢', '2').replaceAll('٣', '3')
+        .replaceAll('٤', '4').replaceAll('٥', '5')
+        .replaceAll('٦', '6').replaceAll('٧', '7')
+        .replaceAll('٨', '8').replaceAll('٩', '9')
+        .replaceAll('۰', '0').replaceAll('۱', '1')
+        .replaceAll('۲', '2').replaceAll('۳', '3')
+        .replaceAll('۴', '4').replaceAll('۵', '5')
+        .replaceAll('۶', '6').replaceAll('۷', '7')
+        .replaceAll('۸', '8').replaceAll('۹', '9');
+    return int.tryParse(normalized);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -230,16 +315,34 @@ class _PdfReaderScreenState extends State<_PdfReaderScreen> {
         bottomNavigationBar: SafeArea(
           child: Container(
             color: Theme.of(context).cardColor,
-            padding: const EdgeInsets.symmetric(vertical: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
             child: ValueListenableBuilder<int>(
               valueListenable: _controller.pageListenable,
-              builder: (context, page, _) => Text(
-                'الصفحة $page'
-                    '${_controller.pagesCount == null ? '' : ' من ${_controller.pagesCount}'}',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w600),
+              builder: (context, page, _) => Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'الصفحة $page'
+                        '${_controller.pagesCount == null ? '' : ' من ${_controller.pagesCount}'}',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  OutlinedButton.icon(
+                    onPressed: _controller.pagesCount == null ? null : _goToPage,
+                    icon: const Icon(Icons.find_in_page_outlined, size: 18),
+                    label: const Text('الانتقال إلى صفحة'),
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

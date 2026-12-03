@@ -1,8 +1,10 @@
 import 'dart:io';
 
-import 'package:http/http.dart' as http;
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
+
+import 'database_helper.dart';
 
 class SearchHit {
   const SearchHit({
@@ -20,111 +22,22 @@ class SearchHit {
   final String excerpt;
 }
 
+/// Fully offline search over the bundled pilot database.
 class SearchIndexService {
   SearchIndexService._(this._db, this.libraryDirectory);
 
   final Database _db;
   final Directory libraryDirectory;
 
-  static const _releaseBase =
-      'https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-search-data-v1';
-  static const _databaseName = 'search-index.sqlite';
-
-  /// Downloads (when needed), validates, and opens the complete 121-volume index.
-  /// A stale or truncated local database is removed and downloaded again once.
-  static Future<SearchIndexService> openFromRemote() async {
+  static Future<SearchIndexService> openOffline() async {
+    final db = await DatabaseHelper.database;
     final documents = await getApplicationDocumentsDirectory();
     final libraryDirectory = Directory(
       '${documents.path}${Platform.pathSeparator}fiqh-library',
     );
-    final epubDirectory = Directory(
-      '${libraryDirectory.path}${Platform.pathSeparator}epub',
-    );
-    await epubDirectory.create(recursive: true);
-
-    final databaseFile = File(
-      '${libraryDirectory.path}${Platform.pathSeparator}$_databaseName',
-    );
     await libraryDirectory.create(recursive: true);
-
-    if (await databaseFile.exists() && await databaseFile.length() > 0) {
-      try {
-        final db = await _openAndValidate(databaseFile);
-        return SearchIndexService._(db, libraryDirectory);
-      } catch (_) {
-        // A previous interrupted/old download must not be treated as a valid index.
-        await databaseFile.delete();
-      }
-    }
-
-    await _download('$_releaseBase/$_databaseName', databaseFile);
-    try {
-      final db = await _openAndValidate(databaseFile);
-      return SearchIndexService._(db, libraryDirectory);
-    } catch (e) {
-      if (await databaseFile.exists()) await databaseFile.delete();
-      throw StateError('تم تنزيل ملف البحث، لكن تعذّر التحقق من قاعدة البيانات: $e');
-    }
+    return SearchIndexService._(db, libraryDirectory);
   }
-
-  static Future<Database> _openAndValidate(File file) async {
-    final db = await openDatabase(file.path, readOnly: true);
-    try {
-      final tables = await db.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('books', 'search_index')",
-      );
-      final names = tables.map((row) => row['name']).toSet();
-      if (!names.contains('books') || !names.contains('search_index')) {
-        throw const FormatException('قاعدة البحث لا تحتوي على جداول الكتب والفهرس المطلوبة');
-      }
-      await db.rawQuery('SELECT book_id, title, epub_file FROM books LIMIT 1');
-      await db.rawQuery('SELECT book_id, page_number, normalized FROM search_index LIMIT 1');
-      return db;
-    } catch (_) {
-      await db.close();
-      rethrow;
-    }
-  }
-
-  static Future<void> _download(String url, File destination) async {
-    final temporary = File('${destination.path}.download');
-    final client = http.Client();
-    try {
-      if (await temporary.exists()) await temporary.delete();
-      final request = http.Request('GET', Uri.parse(url));
-      final response = await client.send(request);
-      if (response.statusCode != 200) {
-        throw HttpException('تعذّر تنزيل ملف البحث (HTTP ${response.statusCode})');
-      }
-      final sink = temporary.openWrite();
-      await response.stream.pipe(sink);
-      if (!await temporary.exists() || await temporary.length() == 0) {
-        throw const FileSystemException('ملف التنزيل فارغ');
-      }
-      if (await destination.exists()) await destination.delete();
-      await temporary.rename(destination.path);
-    } catch (_) {
-      if (await temporary.exists()) await temporary.delete();
-      rethrow;
-    } finally {
-      client.close();
-    }
-  }
-
-  Future<String> ensureEpub(String fileName) async {
-    final directory = Directory(
-      '${libraryDirectory.path}${Platform.pathSeparator}epub',
-    );
-    await directory.create(recursive: true);
-    final file = File('${directory.path}${Platform.pathSeparator}$fileName');
-    if (!await file.exists() || await file.length() == 0) {
-      await _download('$_releaseBase/$fileName', file);
-    }
-    return file.path;
-  }
-
-  String get epubDirectory =>
-      '${libraryDirectory.path}${Platform.pathSeparator}epub';
 
   static String normalizeArabic(String value) {
     var s = value;
@@ -142,6 +55,10 @@ class SearchIndexService {
   Future<List<SearchHit>> search(String query, {int limit = 100}) async {
     final normalized = normalizeArabic(query);
     if (normalized.isEmpty) return const [];
+
+    // The bundled pilot database uses a normal SQLite table, not an FTS virtual
+    // table, so LIKE is used instead of MATCH. Both stored text and query are
+    // normalized using the same Arabic normalization rules.
     final rows = await _db.rawQuery('''
       SELECT s.book_id, b.title, b.epub_file, s.page_number,
              substr(s.text, max(1, instr(s.normalized, ?) - 70), 180) AS excerpt
@@ -161,5 +78,24 @@ class SearchIndexService {
     )).toList(growable: false);
   }
 
-  Future<void> close() => _db.close();
+  /// Copies the bundled pilot EPUB to app storage; never downloads it.
+  Future<String> ensureEpub(String fileName) async {
+    final file = File(
+      '${libraryDirectory.path}${Platform.pathSeparator}Alfiqh_1_pilot.epub',
+    );
+    if (!await file.exists() || await file.length() == 0) {
+      final data = await rootBundle.load(
+        'assets/fiqh-library/Alfiqh_1_pilot.epub',
+      );
+      await file.writeAsBytes(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        flush: true,
+      );
+    }
+    return file.path;
+  }
+
+  Future<void> close() async {
+    // DatabaseHelper owns the singleton database lifecycle.
+  }
 }

@@ -24,7 +24,7 @@ class _SearchScreenState extends State<SearchScreen> {
   List<SearchHit> _hits = [];
   List<Volume> _volumes = [];
   bool _loading = true, _searching = false, _openingBook = false;
-  String? _error, _message;
+  String? _error, _message, _indexError;
 
   @override
   void initState() {
@@ -35,7 +35,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _open() async {
     try { _index = await SearchIndexService.openFromRemote(); }
-    catch (e) { _error = 'تعذّر تجهيز فهرس البحث: $e'; }
+    catch (e) { _indexError = 'تعذّر تجهيز فهرس البحث: $e'; _error = _indexError; }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -54,7 +54,7 @@ class _SearchScreenState extends State<SearchScreen> {
     try {
       switch (_mode) {
         case _Mode.words:
-          if (_index == null) throw StateError(_error ?? 'فهرس البحث غير جاهز');
+          if (_index == null) throw StateError(_indexError ?? 'لم يتم فتح قاعدة بيانات البحث. أعد فتح صفحة البحث، وإذا استمرت المشكلة أرسل رسالة الخطأ كاملة.');
           _hits = await _index!.search(q);
           if (_hits.isEmpty) _message = 'لا توجد نتائج في الكتب المجهزة حالياً';
           break;

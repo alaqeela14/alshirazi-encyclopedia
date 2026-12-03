@@ -1,0 +1,44 @@
+import 'package:epub_view/epub_view.dart';
+import 'package:flutter/material.dart';
+
+/// Each explicit Word page break is emitted as one EPUB spine item.
+/// Therefore pageNumber-1 selects the generated page-N section in the spine.
+class ReaderScreen extends StatefulWidget {
+  const ReaderScreen({super.key, required this.title, required this.epubPath, required this.pageNumber});
+  final String title;
+  final String epubPath;
+  final int pageNumber;
+  @override
+  State<ReaderScreen> createState() => _ReaderScreenState();
+}
+
+class _ReaderScreenState extends State<ReaderScreen> {
+  late final EpubController _controller;
+  bool _opened = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = EpubController(document: EpubDocument.openFile(widget.epubPath));
+  }
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      body: EpubView(
+        controller: _controller,
+        onDocumentLoaded: (_) {
+          if (_opened) return;
+          _opened = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _controller.jumpTo(index: (widget.pageNumber - 1).clamp(0, 1000000));
+          });
+        },
+      ),
+    ),
+  );
+}

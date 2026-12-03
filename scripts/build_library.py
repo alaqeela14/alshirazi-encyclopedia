@@ -27,11 +27,17 @@ W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
 def normalize_arabic(value: str) -> str:
+    """Canonicalize common Arabic spelling variants for search only.
+
+    The original text is retained separately for display.
+    """
     value = unicodedata.normalize("NFKC", value)
     value = re.sub(r"[\u064B-\u065F\u0670]", "", value)  # tashkeel
     value = value.replace("\u0640", "")  # tatweel
-    value = re.sub("[إأآٱ]", "ا", value)
-    value = value.replace("ى", "ي")
+    value = re.sub("[إأآٱ]", "ا", value)  # alef variants
+    value = value.replace("ى", "ي")       # alef maqsura / ya
+    value = re.sub(r"صلوة", "صلاة", value)  # common classical spelling
+    value = value.replace("ة", "ه")       # ta marbuta / ha equivalence
     value = re.sub(r"\s+", " ", value)
     return value.strip().casefold()
 

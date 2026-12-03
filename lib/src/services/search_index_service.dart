@@ -80,14 +80,14 @@ class SearchIndexService {
   static String normalizeArabic(String value) {
     var s = value;
     const marks =
-        '\\u064B\\u064C\\u064D\\u064E\\u064F\\u0650\\u0651\\u0652\\u0653\\u0654\\u0655\\u0656\\u0657\\u0658\\u0659\\u065A\\u065B\\u065C\\u065D\\u065E\\u065F\\u0670';
+        '\u064B\u064C\u064D\u064E\u064F\u0650\u0651\u0652\u0653\u0654\u0655\u0656\u0657\u0658\u0659\u065A\u065B\u065C\u065D\u065E\u065F\u0670';
     for (final rune in marks.runes) {
       s = s.replaceAll(String.fromCharCode(rune), '');
     }
-    s = s.replaceAll('\\u0640', '');
+    s = s.replaceAll('\u0640', '');
     s = s.replaceAll(RegExp('[إأآٱ]'), 'ا').replaceAll('ى', 'ي');
     s = s.replaceAll('صلوة', 'صلاة').replaceAll('ة', 'ه');
-    return s.replaceAll(RegExp(r'\\s+'), ' ').trim().toLowerCase();
+    return s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
   }
 
   Future<List<SearchHit>> search(String query, {int limit = 100}) async {

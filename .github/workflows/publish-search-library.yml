@@ -3,7 +3,7 @@ name: Build and publish complete searchable library
 on:
   workflow_dispatch:
   push:
-    branches: [feature/epub-search-foundation]
+    branches: [main]
     paths:
       - '.github/workflows/publish-search-library.yml'
       - 'scripts/build_library.py'

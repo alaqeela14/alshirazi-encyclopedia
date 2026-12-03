@@ -63,7 +63,7 @@ def build_epub(number: int, pages, title: str, out: Path):
     book.add_item(css); chapters=[]
     for n, blocks in enumerate(pages, 1):
         content = "".join(f"<{tag}>{html.escape(txt)}</{tag}>" for tag, txt in blocks)
-        xhtml = f'<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" lang="ar" xml:lang="ar" dir="rtl"><head><title>{html.escape(title)} - {n}</title><link rel="stylesheet" type="text/css" href="../style/book.css"/></head><body dir="rtl" lang="ar"><a id="page-{n}"></a>{content}</body></html>'
+        xhtml = f'<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" lang="ar" xml:lang="ar" dir="rtl"><head><title>{html.escape(title)} - {n}</title><link rel="stylesheet" type="text/css" href="style/book.css"/></head><body dir="rtl" lang="ar"><a id="page-{n}"></a>{content}</body></html>'
         chapter = epub.EpubHtml(title=f"الصفحة {n}", file_name=f"page{n:04d}.xhtml", lang="ar")
         chapter.content = xhtml; chapter.add_item(css); book.add_item(chapter); chapters.append(chapter)
     book.toc = tuple(chapters); book.spine = ["nav", *chapters]
@@ -74,7 +74,7 @@ def build_epub(number: int, pages, title: str, out: Path):
     with zipfile.ZipFile(target) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
         for item in zin.infolist():
             data = zin.read(item.filename)
-            if item.filename == "content.opf":
+            if item.filename.endswith("content.opf"):
                 data = re.sub(rb"<package\b", b'<package xml:lang="ar" dir="rtl"', data, count=1)
             zout.writestr(item, data)
     tmp.replace(target)

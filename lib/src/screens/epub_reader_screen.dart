@@ -44,14 +44,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
           _opened = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
-            var targetIndex = widget.pageNumber - 1;
+            int? targetIndex;
             for (final chapter in _controller.tableOfContents()) {
               if (chapter.title?.trim() == 'الصفحة ${widget.pageNumber}') {
                 targetIndex = chapter.startIndex;
                 break;
               }
             }
-            _controller.jumpTo(index: targetIndex.clamp(0, 1000000));
+            if (targetIndex != null) {
+              _controller.jumpTo(index: targetIndex);
+            }
           });
         },
       ),

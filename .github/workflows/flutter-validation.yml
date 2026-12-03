@@ -5,6 +5,11 @@ on:
     branches: [main]
   push:
     branches: [feature/epub-search-foundation]
+    paths-ignore:
+      - 'assets/fiqh-library/**'
+
+permissions:
+  contents: write
 
 jobs:
   analyze:
@@ -18,3 +23,58 @@ jobs:
         run: flutter pub get
       - name: Analyze Dart sources
         run: flutter analyze
+
+  prepare-pilot-assets:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/epub-search-foundation'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/epub-search-foundation
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install DOC conversion and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libreoffice-writer
+          python -m pip install -r scripts/requirements.txt
+      - name: Generate pilot EPUB and SQLite index from the released Word volume
+        run: |
+          mkdir -p "${RUNNER_TEMP}/fiqh-input" "${RUNNER_TEMP}/fiqh-output"
+          curl --fail --location --retry 3 \
+            "https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-encyclopedia-v1.0/Alfiqh_1.doc" \
+            --output "${RUNNER_TEMP}/fiqh-input/Alfiqh_1.doc"
+          python scripts/build_library.py \
+            --input "${RUNNER_TEMP}/fiqh-input" \
+            --output "${RUNNER_TEMP}/fiqh-output"
+          python - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          output = Path("${RUNNER_TEMP}/fiqh-output")
+          old_epub = output / "Alfiqh_1.epub"
+          pilot_epub = output / "Alfiqh_1_pilot.epub"
+          old_epub.rename(pilot_epub)
+          db_path = output / "search-index.sqlite"
+          with sqlite3.connect(db_path) as db:
+              db.execute(
+                  "UPDATE books SET epub_file = ? WHERE book_id = ?",
+                  (pilot_epub.name, 1),
+              )
+              db.commit()
+          (db_path).rename(output / "Alfiqh_1_pilot.db")
+          PY
+          mkdir -p assets/fiqh-library
+          cp "${RUNNER_TEMP}/fiqh-output/Alfiqh_1_pilot.epub" assets/fiqh-library/
+          cp "${RUNNER_TEMP}/fiqh-output/Alfiqh_1_pilot.db" assets/fiqh-library/
+      - name: Commit generated pilot assets to this PR branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/fiqh-library/Alfiqh_1_pilot.epub assets/fiqh-library/Alfiqh_1_pilot.db
+          if git diff --cached --quiet; then
+            echo "Pilot assets are already up to date."
+            exit 0
+          fi
+          git commit -m "Add generated pilot EPUB and SQLite assets"
+          git push origin HEAD:feature/epub-search-foundation

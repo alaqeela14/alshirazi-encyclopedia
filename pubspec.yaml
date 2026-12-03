@@ -38,7 +38,8 @@ flutter:
     - splash_screen.jpg
     - app_header.jpg
 
-flutter_launcher_icons:
+# flutter_launcher_icons 0.11.x reads the legacy flutter_icons key.
+flutter_icons:
   android: true
   ios: false
   image_path: "Al-Shirazi.jpg"

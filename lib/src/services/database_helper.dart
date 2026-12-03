@@ -26,23 +26,37 @@ class DatabaseHelper {
   static Future<Database> _initDB() async {
     final dbPath = await getDatabasesPath();
     final path = p.join(dbPath, 'Alfiqh_1_pilot.db');
+    final file = File(path);
 
-    if (!await databaseExists(path)) {
+    if (await databaseExists(path)) {
       try {
-        final ByteData data = await rootBundle.load(
-          'assets/fiqh-library/Alfiqh_1_pilot.db',
-        );
-        final List<int> bytes = data.buffer.asUint8List(
-          data.offsetInBytes,
-          data.lengthInBytes,
-        );
-        await Directory(dbPath).create(recursive: true);
-        await File(path).writeAsBytes(bytes, flush: true);
-      } catch (e) {
-        throw Exception('تعذّر تجهيز قاعدة البحث المحلية: $e');
+        return await _openAndValidate(path);
+      } catch (_) {
+        await file.delete();
       }
     }
 
+    try {
+      final ByteData data = await rootBundle.load(
+        'assets/fiqh-library/Alfiqh_1_pilot.db',
+      );
+      final bytes = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+      await Directory(dbPath).create(recursive: true);
+      final temporary = File('$path.tmp');
+      if (await temporary.exists()) await temporary.delete();
+      await temporary.writeAsBytes(bytes, flush: true);
+      await temporary.rename(path);
+    } catch (e) {
+      throw Exception('تعذّر تجهيز قاعدة البحث المحلية: $e');
+    }
+
+    return _openAndValidate(path);
+  }
+
+  static Future<Database> _openAndValidate(String path) async {
     final db = await openDatabase(path, readOnly: true);
     try {
       final tables = await db.rawQuery(

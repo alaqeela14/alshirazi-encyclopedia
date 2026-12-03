@@ -7,10 +7,10 @@ import 'services/catalog_service.dart';
 import 'services/library_service.dart';
 import 'screens/reader_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/search_screen.dart';
 
 const _green = Color(0xFF174B3A);
 const _cream = Color(0xFFF8F9F7);
-const _softGreen = Color(0xFFEAF1EC);
 const _description = 'موسوعة فقهية استدلالية لسماحة آية الله العظمى السيد محمد الحسيني الشيرازي (قدس سره)، تضم أكثر من ١٢١ مجلداً، أعدّتها مؤسسة العقيلة لتيسير مطالعة كتبها والاستفادة من بحوثها.';
 
 class FiqhEncyclopediaApp extends StatefulWidget {
@@ -184,6 +184,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _openFullTextSearch() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => SearchScreen(catalog: widget.catalog, library: _library)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final shown = _shown;
@@ -316,10 +322,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           hintText: 'ابحث عن مجلد أو عنوان...',
                           hintStyle: TextStyle(fontSize: 12),
                           prefixIcon: const Icon(Icons.search_rounded, size: 22),
-                          suffixIcon: _query.isEmpty ? null : IconButton(
-                            tooltip: 'مسح',
-                            icon: const Icon(Icons.close, size: 18),
-                            onPressed: () => setState(() => _query = ''),
+                          suffixIcon: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_query.isNotEmpty)
+                                IconButton(
+                                  tooltip: 'مسح',
+                                  icon: const Icon(Icons.close, size: 18),
+                                  onPressed: () => setState(() => _query = ''),
+                                ),
+                              IconButton(
+                                tooltip: 'خيارات البحث',
+                                icon: const Icon(Icons.manage_search_rounded, size: 23),
+                                onPressed: _openFullTextSearch,
+                              ),
+                            ],
                           ),
                           filled: true,
                           fillColor: Theme.of(context).brightness == Brightness.dark
@@ -629,22 +646,6 @@ class _ErrorState extends StatelessWidget {
   }
 }
 
-class _HeaderPatternPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xFFD9C47D).withValues(alpha: 0.14)..style = PaintingStyle.stroke..strokeWidth = 0.8;
-    const gap = 34.0;
-    for (double x = -gap; x < size.width + gap; x += gap) {
-      for (double y = -gap; y < size.height + gap; y += gap) {
-        final path = Path()..moveTo(x, y - gap / 2)..lineTo(x + gap / 2, y)..lineTo(x, y + gap / 2)..lineTo(x - gap / 2, y)..close();
-        canvas.drawPath(path, paint);
-      }
-    }
-  }
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
 class _SplashScreen extends StatefulWidget {
   const _SplashScreen({required this.child});
   final Widget child;
@@ -677,20 +678,4 @@ class _SplashScreenState extends State<_SplashScreen> {
       ),
     );
   }
-}
-class _IslamicPatternPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xFF174B3A).withValues(alpha: 0.035)..style = PaintingStyle.stroke..strokeWidth = 1;
-    const step = 42.0;
-    for (double x = -step; x < size.width + step; x += step) {
-      for (double y = -step; y < size.height + step; y += step) {
-        final path = Path()..moveTo(x, y - step / 2)..lineTo(x + step / 2, y)..lineTo(x, y + step / 2)..lineTo(x - step / 2, y)..close();
-        canvas.drawPath(path, paint);
-        canvas.drawCircle(Offset(x, y), 5, paint);
-      }
-    }
-  }
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

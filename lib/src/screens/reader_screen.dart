@@ -11,10 +11,12 @@ class ReaderScreen extends StatefulWidget {
     super.key,
     required this.volume,
     required this.library,
+    this.initialPage = 1,
   });
 
   final Volume volume;
   final LibraryService library;
+  final int initialPage;
 
   @override
   State<ReaderScreen> createState() => _ReaderScreenState();
@@ -71,7 +73,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       return;
     }
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => _PdfReaderScreen(file: file, title: widget.volume.title),
+      builder: (_) => _PdfReaderScreen(file: file, title: widget.volume.title, initialPage: widget.initialPage),
     ));
   }
 
@@ -194,10 +196,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
 /// قارئ PDF مدمج داخل التطبيق، مع تقليب الصفحات والتكبير باللمس.
 class _PdfReaderScreen extends StatefulWidget {
-  const _PdfReaderScreen({required this.file, required this.title});
+  const _PdfReaderScreen({required this.file, required this.title, this.initialPage = 1});
 
   final File file;
   final String title;
+  final int initialPage;
 
   @override
   State<_PdfReaderScreen> createState() => _PdfReaderScreenState();
@@ -206,6 +209,7 @@ class _PdfReaderScreen extends StatefulWidget {
 class _PdfReaderScreenState extends State<_PdfReaderScreen> {
   late final PdfControllerPinch _controller = PdfControllerPinch(
     document: PdfDocument.openFile(widget.file.path),
+    initialPage: widget.initialPage,
   );
 
   @override

@@ -7,7 +7,8 @@ plugins {
 android {
     namespace = "com.alaqeela.alshirazi_encyclopedia"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // Android Gradle downloaded NDK 28.2 (r28c) during the failed build.
+    ndkVersion = "28.2.13676358"
 
     // Temporarily disable release lint checks while validating the pilot build.
     lint {

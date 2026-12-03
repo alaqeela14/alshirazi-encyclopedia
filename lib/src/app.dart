@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models/volume.dart';
@@ -7,6 +8,7 @@ import 'services/catalog_service.dart';
 import 'services/library_service.dart';
 import 'screens/reader_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/search_screen.dart';
 
 const _green = Color(0xFF174B3A);
 const _cream = Color(0xFFF8F9F7);
@@ -184,6 +186,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _openFullTextSearch() async {
+    final root = await getApplicationDocumentsDirectory();
+    final libraryDir = Directory('${root.path}/fiqh-library');
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SearchScreen(
+      databasePath: '${libraryDir.path}/search-index.sqlite',
+      epubDirectory: '${libraryDir.path}/epub',
+    )));
+  }
+
   @override
   Widget build(BuildContext context) {
     final shown = _shown;
@@ -264,6 +275,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                 ),
                 const Divider(height: 1),
+                _DrawerEntry(title: 'البحث في الموسوعة', onTap: () {
+                  _scaffoldKey.currentState?.closeDrawer();
+                  _openFullTextSearch();
+                }),
                 _DrawerEntry(title: 'الرئيسية', onTap: () {
                   _scaffoldKey.currentState?.closeDrawer();
                   setState(() => _downloadedOnly = false);

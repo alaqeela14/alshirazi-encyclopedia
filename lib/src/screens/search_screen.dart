@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../models/volume.dart';
 import '../services/catalog_service.dart';
@@ -24,7 +26,8 @@ class _SearchScreenState extends State<SearchScreen> {
   List<SearchHit> _hits = [];
   List<Volume> _volumes = [];
   bool _loading = true, _searching = false, _openingBook = false;
-  String? _error, _message, _indexError;
+  String? _message;
+  Timer? _debounce;
 
   @override
   void initState() {
@@ -34,9 +37,9 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _open() async {
-    if (mounted) setState(() { _loading = true; _indexError = null; _error = null; });
+    if (mounted) setState(() { _loading = true; _message = null; });
     try {
-      final opened = await SearchIndexService.openFromRemote();
+      final opened = await SearchIndexService.openOffline();
       if (!mounted) {
         await opened.close();
         return;
@@ -44,9 +47,8 @@ class _SearchScreenState extends State<SearchScreen> {
       final previous = _index;
       _index = opened;
       await previous?.close();
-    } catch (e) {
-      _indexError = 'تعذّر تهيئة قاعدة البحث: $e';
-      _error = _indexError;
+    } catch (_) {
+      _message = 'تعذّر تجهيز البحث دون اتصال. يرجى إعادة فتح صفحة البحث.';
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -63,13 +65,13 @@ class _SearchScreenState extends State<SearchScreen> {
     FocusScope.of(context).unfocus();
     final q = _query.text.trim();
     if (q.isEmpty) { setState(() => _message = 'أدخل عبارة البحث أولاً'); return; }
-    setState(() { _searching = true; _error = null; _message = null; _hits = []; _volumes = []; });
+    setState(() { _searching = true; _message = null; _hits = []; _volumes = []; });
     try {
       switch (_mode) {
         case _Mode.words:
-          if (_index == null) throw StateError(_indexError ?? 'لم يتم فتح قاعدة بيانات البحث. أعد فتح صفحة البحث، وإذا استمرت المشكلة أرسل رسالة الخطأ كاملة.');
+          if (_index == null) { _message = 'تعذّر تجهيز البحث دون اتصال. يرجى إعادة فتح صفحة البحث.'; break; }
           _hits = await _index!.search(q);
-          if (_hits.isEmpty) _message = 'لا توجد نتائج في الكتب المجهزة حالياً';
+          if (_hits.isEmpty) _message = 'لا توجد كلمة مطابقة في الموسوعة';
           break;
         case _Mode.names:
           _volumes = widget.catalog.search(q);
@@ -89,8 +91,22 @@ class _SearchScreenState extends State<SearchScreen> {
           else { _volumes = [found]; _message = 'اضغط على الكتاب لفتحه، ثم انتقل إلى الصفحة المطلوبة ($page)'; }
           break;
       }
-    } catch (e) { _error = 'تعذّر تنفيذ البحث: $e'; }
+    } catch (_) { _message = 'تعذّر إتمام البحث. حاول مرة أخرى.'; }
     if (mounted) setState(() => _searching = false);
+  }
+
+  void _onQueryChanged(String value) {
+    _debounce?.cancel();
+    _hits = [];
+    _message = null;
+    if (_mode != _Mode.words || value.trim().isEmpty || _loading) {
+      setState(() {});
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) _search();
+    });
+    setState(() {});
   }
 
   Future<void> _openHit(SearchHit hit) async {
@@ -120,7 +136,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   @override
-  void dispose() { _query.dispose(); _index?.close(); super.dispose(); }
+  void dispose() { _debounce?.cancel(); _query.dispose(); _index?.close(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) => Directionality(
@@ -139,7 +155,7 @@ class _SearchScreenState extends State<SearchScreen> {
               DropdownMenuItem(value: _Mode.page, child: Text('بحث برقم الصفحة')),
               DropdownMenuItem(value: _Mode.number, child: Text('بحث برقم الموسوعة')),
             ],
-            onChanged: (v) => setState(() { _mode = v ?? _Mode.words; _query.clear(); _hits = []; _volumes = []; _message = null; _error = null; }),
+            onChanged: (v) => setState(() { _mode = v ?? _Mode.words; _query.clear(); _hits = []; _volumes = []; _message = null; }),
           ),
         ),
         if (_mode == _Mode.page)
@@ -157,9 +173,11 @@ class _SearchScreenState extends State<SearchScreen> {
           child: TextField(
             controller: _query, autofocus: true,
             keyboardType: (_mode == _Mode.page || _mode == _Mode.number) ? TextInputType.number : TextInputType.text,
-            textInputAction: TextInputAction.search, onSubmitted: (_) => _search(),
+            textInputAction: TextInputAction.search,
+            onChanged: _onQueryChanged,
+            onSubmitted: (_) => _search(),
             decoration: InputDecoration(hintText: _hint, prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(icon: const Icon(Icons.clear), onPressed: () { _query.clear(); setState(() { _hits = []; _volumes = []; _message = null; }); }),
+              suffixIcon: IconButton(icon: const Icon(Icons.clear), onPressed: () { _debounce?.cancel(); _query.clear(); setState(() { _hits = []; _volumes = []; _message = null; }); }),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
           ),
         ),
@@ -172,21 +190,6 @@ class _SearchScreenState extends State<SearchScreen> {
         if (_searching || _openingBook) const LinearProgressIndicator(),
         if (_loading && _mode == _Mode.words)
           const Expanded(child: Center(child: CircularProgressIndicator()))
-        else if (_indexError != null && _mode == _Mode.words)
-          Expanded(child: Center(child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(_indexError!, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: _loading ? null : _open,
-                icon: const Icon(Icons.refresh),
-                label: const Text('إعادة تهيئة البحث'),
-              ),
-            ]),
-          )))
-        else if (_error != null && _mode == _Mode.words)
-          Expanded(child: Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!, textAlign: TextAlign.center))))
         else
           Expanded(child: _hits.isNotEmpty
             ? ListView.separated(

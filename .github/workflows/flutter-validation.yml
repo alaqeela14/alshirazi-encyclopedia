@@ -31,15 +31,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: feature/epub-search-foundation
+      - name: Check whether pilot assets are missing
+        id: pilot
+        run: |
+          if [ -s assets/fiqh-library/Alfiqh_1_pilot.epub ] && [ -s assets/fiqh-library/Alfiqh_1_pilot.db ]; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-python@v5
+        if: steps.pilot.outputs.needed == 'true'
         with:
           python-version: '3.12'
       - name: Install DOC conversion and Python dependencies
+        if: steps.pilot.outputs.needed == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libreoffice-writer
           python -m pip install -r scripts/requirements.txt
       - name: Generate pilot EPUB and SQLite index from the released Word volume
+        if: steps.pilot.outputs.needed == 'true'
         run: |
           mkdir -p "${RUNNER_TEMP}/fiqh-input" "${RUNNER_TEMP}/fiqh-output"
           curl --fail --location --retry 3 \
@@ -49,9 +60,10 @@ jobs:
             --input "${RUNNER_TEMP}/fiqh-input" \
             --output "${RUNNER_TEMP}/fiqh-output"
           python - <<'PY'
+          import os
           import sqlite3
           from pathlib import Path
-          output = Path("${RUNNER_TEMP}/fiqh-output")
+          output = Path(os.environ["RUNNER_TEMP"]) / "fiqh-output"
           old_epub = output / "Alfiqh_1.epub"
           pilot_epub = output / "Alfiqh_1_pilot.epub"
           old_epub.rename(pilot_epub)
@@ -68,6 +80,7 @@ jobs:
           cp "${RUNNER_TEMP}/fiqh-output/Alfiqh_1_pilot.epub" assets/fiqh-library/
           cp "${RUNNER_TEMP}/fiqh-output/Alfiqh_1_pilot.db" assets/fiqh-library/
       - name: Commit generated pilot assets to this PR branch
+        if: steps.pilot.outputs.needed == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

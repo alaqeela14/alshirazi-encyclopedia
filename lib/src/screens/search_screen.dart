@@ -24,7 +24,7 @@ class _SearchScreenState extends State<SearchScreen> {
   int? _volumeNumber;
   List<SearchHit> _hits = [];
   List<Volume> _volumes = [];
-  bool _loading = true, _searching = false;
+  bool _loading = true, _searching = false, _openingBook = false;
   String? _error, _message;
 
   @override
@@ -35,7 +35,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _open() async {
-    try { _index = await SearchIndexService.openFromAssets(); }
+    try { _index = await SearchIndexService.openFromRemote(); }
     catch (e) { _error = 'تعذّر تجهيز فهرس البحث: $e'; }
     if (mounted) setState(() => _loading = false);
   }
@@ -81,9 +81,26 @@ class _SearchScreenState extends State<SearchScreen> {
     if (mounted) setState(() => _searching = false);
   }
 
-  void _openHit(SearchHit hit) {
-    final path = '${_index!.epubDirectory}${Platform.pathSeparator}${hit.epubFile}';
-    Navigator.push(context, MaterialPageRoute(builder: (_) => epub.ReaderScreen(title: hit.title, epubPath: path, pageNumber: hit.pageNumber)));
+  Future<void> _openHit(SearchHit hit) async {
+    if (_openingBook) return;
+    setState(() => _openingBook = true);
+    try {
+      final path = await _index!.ensureEpub(hit.epubFile);
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(
+        builder: (_) => epub.ReaderScreen(
+          title: hit.title, epubPath: path, pageNumber: hit.pageNumber,
+        ),
+      ));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذّر فتح الكتاب: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _openingBook = false);
+    }
   }
 
   void _openVolume(Volume v) {
@@ -140,7 +157,7 @@ class _SearchScreenState extends State<SearchScreen> {
             onPressed: _loading || _searching ? null : _search,
             icon: const Icon(Icons.search), label: const Text('بحث'))),
         ),
-        if (_searching) const LinearProgressIndicator(),
+        if (_searching || _openingBook) const LinearProgressIndicator(),
         if (_loading && _mode == _Mode.words)
           const Expanded(child: Center(child: CircularProgressIndicator()))
         else if (_error != null && _mode == _Mode.words)
@@ -152,7 +169,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 itemBuilder: (_, i) { final h = _hits[i]; return ListTile(
                   title: Text(h.title, style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text(h.excerpt, maxLines: 3, overflow: TextOverflow.ellipsis),
-                  trailing: Text('ص ${h.pageNumber}'), onTap: () => _openHit(h)); })
+                  trailing: Text('ص ${h.pageNumber}'), onTap: _openingBook ? null : () => _openHit(h)); })
             : _volumes.isNotEmpty
               ? ListView.separated(
                   itemCount: _volumes.length, separatorBuilder: (_, __) => const Divider(height: 1),

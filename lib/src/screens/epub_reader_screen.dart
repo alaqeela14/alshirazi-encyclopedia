@@ -28,7 +28,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
-      appBar: AppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      appBar: AppBar(\n        leading: IconButton(\n          tooltip: 'العودة إلى نتائج البحث',\n          icon: const Icon(Icons.arrow_back),\n          onPressed: () => Navigator.of(context).maybePop(),\n        ),\n        title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),\n      ),
       body: EpubView(
         controller: _controller,
         onDocumentLoaded: (_) {

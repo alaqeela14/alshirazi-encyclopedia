@@ -16,30 +16,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Generate missing Android platform files
-        if: ${{ !hashFiles('android/app/build.gradle', 'android/app/build.gradle.kts') }}
-        run: flutter create --platforms=android --project-name alshirazi_encyclopedia --org com.alaqeela .
-      - name: Commit Android platform scaffold to the feature branch
-        if: github.event_name == 'push'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add android/
-          if git diff --cached --quiet; then
-            echo "Android platform files are already committed."
-            exit 0
-          fi
-          git commit -m "Add generated Android platform scaffold"
-          git push origin HEAD:feature/epub-search-foundation
+
+      - name: Diagnose Flutter and Android toolchain (including NDK)
+        run: flutter doctor -v
+
       - name: Install dependencies
         run: flutter pub get
+
       - name: Analyze Dart sources
         run: flutter analyze --no-fatal-infos
+
       - name: Build Android debug APK
         run: flutter build apk --debug
+
+      - name: Locate generated APK
+        run: find build -type f -name "*.apk" -print
+
+      - name: Upload Android debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: fiqh-search-pilot-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
 
   prepare-pilot-assets:
     if: github.event_name == 'push' && github.ref == 'refs/heads/feature/epub-search-foundation'
@@ -48,6 +51,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: feature/epub-search-foundation
+
       - name: Check whether pilot assets are missing
         id: pilot
         run: |
@@ -56,16 +60,19 @@ jobs:
           else
             echo "needed=true" >> "$GITHUB_OUTPUT"
           fi
+
       - uses: actions/setup-python@v5
         if: steps.pilot.outputs.needed == 'true'
         with:
           python-version: '3.12'
+
       - name: Install DOC conversion and Python dependencies
         if: steps.pilot.outputs.needed == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libreoffice-writer
           python -m pip install -r scripts/requirements.txt
+
       - name: Generate pilot EPUB and SQLite index from the released Word volume
         if: steps.pilot.outputs.needed == 'true'
         run: |
@@ -91,11 +98,12 @@ jobs:
                   (pilot_epub.name, 1),
               )
               db.commit()
-          (db_path).rename(output / "Alfiqh_1_pilot.db")
+          db_path.rename(output / "Alfiqh_1_pilot.db")
           PY
           mkdir -p assets/fiqh-library
           cp "${RUNNER_TEMP}/fiqh-output/Alfiqh_1_pilot.epub" assets/fiqh-library/
           cp "${RUNNER_TEMP}/fiqh-output/Alfiqh_1_pilot.db" assets/fiqh-library/
+
       - name: Commit generated pilot assets to this PR branch
         if: steps.pilot.outputs.needed == 'true'
         run: |

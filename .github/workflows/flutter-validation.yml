@@ -23,6 +23,8 @@ jobs:
         run: flutter pub get
       - name: Analyze Dart sources
         run: flutter analyze
+      - name: Build Android debug APK
+        run: flutter build apk --debug
 
   prepare-pilot-assets:
     if: github.event_name == 'push' && github.ref == 'refs/heads/feature/epub-search-foundation'

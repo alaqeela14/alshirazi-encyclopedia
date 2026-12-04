@@ -101,6 +101,7 @@ class SearchIndexService {
 
     final whereClauses = <String>[];
     final args = <Object?>[];
+    late final List<Map<String, Object?>> rows;
 
     if (useFts5) {
       // استخدام FTS5 للبحث السريع
@@ -119,7 +120,7 @@ class SearchIndexService {
 
       final whereClause = whereClauses.join(' AND ');
 
-      final rows = await _db.rawQuery('''
+      rows = await _db.rawQuery('''
         SELECT s.book_id, b.title, b.epub_file, s.page_number,
                s.text, s.normalized
         FROM search_fts
@@ -144,7 +145,7 @@ class SearchIndexService {
 
       final whereClause = whereClauses.join(' AND ');
 
-      final rows = await _db.rawQuery('''
+      rows = await _db.rawQuery('''
         SELECT s.book_id, b.title, b.epub_file, s.page_number,
                s.text, s.normalized
         FROM search_index s

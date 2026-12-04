@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,6 +27,95 @@ jobs:
         with:
           channel: stable
           cache: true
+
+      - name: Download and prepare the complete offline library
+        run: |
+          set -euo pipefail
+          LIB="assets/fiqh-library"
+          mkdir -p "$LIB"
+
+          curl --fail --location --retry 5 --retry-delay 3 \
+            "https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-search-data-v1/search-index.sqlite" \
+            --output "$LIB/search-index.sqlite"
+
+          for i in $(seq 1 121); do
+            curl --fail --location --retry 5 --retry-delay 2 \
+              "https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-search-data-v1/Alfiqh_${i}.epub" \
+              --output "$LIB/Alfiqh_${i}.epub"
+          done
+
+          python - <<'PY'
+          import json, re, sqlite3
+          from pathlib import Path
+
+          library = Path("assets/fiqh-library")
+          db_path = library / "search-index.sqlite"
+          db = sqlite3.connect(db_path)
+          db.execute("""
+              CREATE VIRTUAL TABLE IF NOT EXISTS search_fts
+              USING fts5(
+                  normalized,
+                  content='search_index',
+                  content_rowid='rowid',
+                  tokenize='unicode61'
+              )
+          """)
+          db.execute("INSERT INTO search_fts(search_fts) VALUES('rebuild')")
+          db.commit()
+
+          books = db.execute("SELECT COUNT(*) FROM books").fetchone()[0]
+          indexed_books = db.execute(
+              "SELECT COUNT(DISTINCT book_id) FROM search_index"
+          ).fetchone()[0]
+          rows = db.execute("SELECT COUNT(*) FROM search_index").fetchone()[0]
+          if books != 121 or indexed_books != 121 or rows < 121:
+              raise SystemExit(
+                  f"Search DB incomplete: books={books}, indexed={indexed_books}, rows={rows}"
+              )
+
+          sample = db.execute(
+              "SELECT normalized FROM search_index WHERE normalized <> '' LIMIT 1"
+          ).fetchone()
+          tokens = re.findall(r"[\\w]+", sample[0]) if sample else []
+          if not tokens:
+              raise SystemExit("No searchable Arabic text found in the database")
+          test = db.execute(
+              "SELECT rowid FROM search_fts WHERE search_fts MATCH ? LIMIT 1",
+              ('"' + tokens[0].replace('"', '""') + '"',)
+          ).fetchone()
+          if not test:
+              raise SystemExit("FTS5 Arabic search validation failed")
+
+          db.execute("PRAGMA optimize")
+          db.close()
+
+          epub_files = list(library.glob("Alfiqh_*.epub"))
+          if len(epub_files) != 121:
+              raise SystemExit(f"Expected 121 EPUBs, found {len(epub_files)}")
+          print(f"Validated {books} volumes, {rows} searchable text segments, and {len(epub_files)} EPUB files")
+          PY
+
+          # Split the database so the app copies it in small chunks instead
+          # of loading the entire 400+ MB file into memory on the phone.
+          split -b 16m --numeric-suffixes=1 --suffix-length=3 \
+            "$LIB/search-index.sqlite" "$LIB/search-index.part"
+
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          library = Path("assets/fiqh-library")
+          parts = sorted(p.name for p in library.glob("search-index.part*"))
+          size = sum((library / p).stat().st_size for p in parts)
+          if not parts or size <= 0:
+              raise SystemExit("Failed to split the offline search database")
+          (library / "search-index-manifest.json").write_text(
+              json.dumps({"size": size, "parts": parts}, ensure_ascii=False),
+              encoding="utf-8"
+          )
+          print(f"Prepared {len(parts)} database chunks ({size} bytes)")
+          PY
+          rm "$LIB/search-index.sqlite"
+          du -sh "$LIB"
 
       - name: Show versions
         run: flutter --version
@@ -51,7 +140,7 @@ jobs:
           MANIFEST=android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.INTERNET' "$MANIFEST" || \
             sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
-          grep -n 'INTERNET\|<application' "$MANIFEST"
+          grep -n 'INTERNET\\|<application' "$MANIFEST"
 
       - name: Verify lib tree after generate
         run: find lib -type f | sort

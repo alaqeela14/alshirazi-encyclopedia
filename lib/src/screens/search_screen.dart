@@ -256,7 +256,9 @@ class _SearchScreenState extends State<SearchScreen> {
       if (!mounted) break;
       setState(() => _message = 'تعذّر إتمام البحث. حاول مرة أخرى.');
     }
-    if (mounted) setState(() => _searching = false);
+    if (mounted && _searchGeneration == generation) {
+      setState(() => _searching = false);
+    }
   }
 
   void _onQueryChanged(String value) {
@@ -465,27 +467,8 @@ class _SearchScreenState extends State<SearchScreen> {
 
             // ---- إعدادات خاصة بـ «بحث بالكلمات» فقط ----
             if (_mode == _Mode.words) ...[
-              // مصدر البحث: أوفلاين / أونلاين
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                child: SegmentedButton<_SearchSource>(
-                  segments: const [
-                    ButtonSegment(
-                      value: _SearchSource.offline,
-                      label: Text('أوفلاين'),
-                      icon: Icon(Icons.cloud_off),
-                    ),
-                    ButtonSegment(
-                      value: _SearchSource.online,
-                      label: Text('أونلاين'),
-                      icon: Icon(Icons.cloud),
-                    ),
-                  ],
-                  selected: {_source},
-                  onSelectionChanged: (set) =>
-                      setState(() => _source = set.first),
-                ),
-              ),
+              // ملاحظة: خيار البحث الأونلاين مخفي مؤقتاً حتى يتم توفير مصدر إلكتروني موثوق.
+              // البحث يعمل حالياً عبر قاعدة البيانات المحلية (أوفلاين) فقط.
 
               // اختيار المجلدات: جميع / واحد / متعدد
               Padding(

@@ -41,11 +41,16 @@ class DatabaseHelper {
   /// صحيح عندما تكون قاعدة بيانات قابلة للاستخدام متوفرة.
   static bool get isReady => _database != null;
 
+  /// صحيح عندما يكون جدول FTS5 افتراضي افتراضي متاحاً للبحث السريع.
+  static bool get isFts5Available => _fts5Available;
+
+  static bool _fts5Available = false;
+
   static const String _releaseUrl =
       'https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-search-data-v1/search-index.sqlite';
 
-  static String _databasePath() {
-    final dbPath = getDatabasesPath();
+  static Future<String> _databasePath() async {
+    final dbPath = await getDatabasesPath();
     return p.join(dbPath, 'fiqh-search-index.sqlite');
   }
 
@@ -86,7 +91,7 @@ class DatabaseHelper {
     _downloadProgress = 0.0;
     _downloadError = null;
 
-    final target = File(_databasePath());
+    final target = File(await _databasePath());
     final temporary = File('${target.path}.tmp');
 
     try {
@@ -146,7 +151,7 @@ class DatabaseHelper {
   }
 
   static Future<Database> _initDB() async {
-    final path = _databasePath();
+    final path = await _databasePath();
     final file = File(path);
 
     // 1. قاعدة بيانات موجودة بالفعل.
@@ -237,12 +242,19 @@ class DatabaseHelper {
         );
       }
 
-      // التحقق من وجود بيانات نصية فعلية في الفهرس
-      final rowCount = Sqflite.firstIntValue(
-        await db.rawQuery('SELECT COUNT(*) FROM search_index'),
+      // التحقق من وجود بيانات نصية فعلية في الفهرس لكل مجلد على حدة
+      final booksWithContent = Sqflite.firstIntValue(
+        await db.rawQuery(
+          'SELECT COUNT(DISTINCT book_id) FROM search_index '
+          'WHERE text IS NOT NULL AND text != \'\' '
+          'AND normalized IS NOT NULL AND normalized != \'\'',
+        ),
       );
-      if (rowCount == 0) {
-        throw const FormatException('قاعدة البحث لا تحتوي على بيانات نصية مفهرسة');
+      if (booksWithContent != 121) {
+        throw FormatException(
+          'قاعدة البحث لا تحتوي على نص مفهرس في جميع المجلدات '
+          '(المجلدات ذات محتوى: $booksWithContent من 121)',
+        );
       }
 
       // التحقق من الأعمدة المتوقعة
@@ -259,6 +271,21 @@ class DatabaseHelper {
       await db.rawQuery(
         'SELECT COUNT(*) FROM search_index WHERE book_id = 121 LIMIT 1',
       );
+
+      // محاولة إنشاء جدول FTS5 افتراضي افتراضي للبحث السريع
+      try {
+        await db.rawQuery('''
+          CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(
+            text, normalized, book_id, page_number,
+            content='search_index', content_rowid=rowid
+          )
+        ''');
+        await db.rawQuery('INSERT INTO search_fts(rowid, text, normalized, book_id, page_number) SELECT rowid, text, normalized, book_id, page_number FROM search_index');
+        _fts5Available = true;
+      } catch (_) {
+        // FTS5 غير مدعوم على هذا الجهاز، سيتم استخدام LIKE كبديل
+        _fts5Available = false;
+      }
 
       return db;
     } catch (_) {

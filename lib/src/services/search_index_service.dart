@@ -87,8 +87,9 @@ class SearchIndexService {
     if (normalized.isEmpty) return const [];
 
     final generation = _beginGeneration();
+    final useFts5 = DatabaseHelper.isFts5Available;
 
-    // بناء شروط LIKE بناءً على نوع البحث
+    // بناء شروط SQL بناءً على توفر FTS5
     final terms = phrase
         ? [normalized]
         : normalized
@@ -98,38 +99,63 @@ class SearchIndexService {
 
     if (terms.isEmpty) return const [];
 
-    // بناء شروط SQL
     final whereClauses = <String>[];
     final args = <Object?>[];
 
-    // كل مصطلح يجب أن يظهر في نفس الصفحة (AND بين المصطلحات)
-    for (final term in terms) {
-      // البحث عن المصطلح كنص كامل داخل الحقل المطوّر
-      whereClauses.add('s.normalized LIKE ?');
-      args.add('%$term%');
+    if (useFts5) {
+      // استخدام FTS5 للبحث السريع
+      final ftsQuery = terms
+          .map((term) => '"$term"')
+          .join(' ');
+      whereClauses.add('search_fts MATCH ?');
+      args.add(ftsQuery);
+
+      // تصفية مجلدات محددة إذا طُلب
+      if (volumeNumbers != null && volumeNumbers.isNotEmpty) {
+        final placeholders = volumeNumbers.map((_) => '?').join(',');
+        whereClauses.add('search_fts.book_id IN ($placeholders)');
+        args.addAll(volumeNumbers);
+      }
+
+      final whereClause = whereClauses.join(' AND ');
+
+      final rows = await _db.rawQuery('''
+        SELECT s.book_id, b.title, b.epub_file, s.page_number,
+               s.text, s.normalized
+        FROM search_fts
+        JOIN search_index s ON s.rowid = search_fts.rowid
+        JOIN books b ON b.book_id = s.book_id
+        WHERE $whereClause
+        ORDER BY bm25(search_fts), s.book_id, s.page_number
+        LIMIT ?
+      ''', [...args, limit]);
+    } else {
+      // البديل: LIKE على جدول search_index (أبطأ ولكن متوافق)
+      for (final term in terms) {
+        whereClauses.add('s.normalized LIKE ?');
+        args.add('%$term%');
+      }
+
+      if (volumeNumbers != null && volumeNumbers.isNotEmpty) {
+        final placeholders = volumeNumbers.map((_) => '?').join(',');
+        whereClauses.add('s.book_id IN ($placeholders)');
+        args.addAll(volumeNumbers);
+      }
+
+      final whereClause = whereClauses.join(' AND ');
+
+      final rows = await _db.rawQuery('''
+        SELECT s.book_id, b.title, b.epub_file, s.page_number,
+               s.text, s.normalized
+        FROM search_index s
+        JOIN books b ON b.book_id = s.book_id
+        WHERE $whereClause
+        ORDER BY s.book_id, s.page_number
+        LIMIT ?
+      ''', [...args, limit]);
     }
 
-    // تصفية مجلدات محددة إذا طُلب
-    if (volumeNumbers != null && volumeNumbers.isNotEmpty) {
-      final placeholders = volumeNumbers.map((_) => '?').join(',');
-      whereClauses.add('s.book_id IN ($placeholders)');
-      args.addAll(volumeNumbers);
-    }
-
-    final whereClause = whereClauses.join(' AND ');
-
-    // جلب نتائج مع مقتطف نصي
-    // نستخدم substr على العمود النصي الأصلي لاستخراج مقتطف حول أولOccurrence
-    final rows = await _db.rawQuery('''
-      SELECT s.book_id, b.title, b.epub_file, s.page_number,
-             s.text, s.normalized
-      FROM search_index s
-      JOIN books b ON b.book_id = s.book_id
-      WHERE $whereClause
-      ORDER BY s.book_id, s.page_number
-      LIMIT ?
-    ''', [...args, limit]);
-
+    // تمت صفвание الاستعلامات أعلاه، والآن نتأكد من الجيل
     if (_searchGeneration != generation) {
       // استعلام أحدث بدأ أثناء تنفيذ هذا الاستعلام، تجاهل نتائجه
       return const [];

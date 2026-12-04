@@ -231,12 +231,12 @@ class _PdfReaderScreenState extends State<_PdfReaderScreen> {
   Future<void> _saveReadingPosition() async {
     final page = _controller.pageListenable.value;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('reader_last_page_$volumeNumber', page);
+    await prefs.setInt('reader_last_page_${widget.volumeNumber}', page);
   }
 
   Future<List<int>> _loadBookmarks() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('reader_bookmarks_$volumeNumber') ?? '[]';
+    final raw = prefs.getString('reader_bookmarks_${widget.volumeNumber}') ?? '[]';
     try {
       return (jsonDecode(raw) as List).whereType<num>().map((v) => v.toInt()).toSet().toList()..sort();
     } catch (_) {
@@ -250,7 +250,7 @@ class _PdfReaderScreenState extends State<_PdfReaderScreen> {
     final bookmarks = await _loadBookmarks();
     if (!bookmarks.contains(page)) bookmarks.add(page);
     bookmarks.sort();
-    await prefs.setString('reader_bookmarks_$volumeNumber', jsonEncode(bookmarks));
+    await prefs.setString('reader_bookmarks_${widget.volumeNumber}', jsonEncode(bookmarks));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم حفظ الصفحة $page في العلامات المرجعية')));
   }
@@ -273,7 +273,8 @@ class _PdfReaderScreenState extends State<_PdfReaderScreen> {
                 if (bookmarks.isEmpty)
                   const Padding(padding: EdgeInsets.all(20), child: Text('لا توجد علامات مرجعية لهذا المجلد بعد'))
                 else
-                  Flexible(
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 360),
                     child: ListView.builder(
                       shrinkWrap: true,
                       itemCount: bookmarks.length,
@@ -292,7 +293,7 @@ class _PdfReaderScreenState extends State<_PdfReaderScreen> {
                             onPressed: () async {
                               bookmarks.remove(page);
                               final prefs = await SharedPreferences.getInstance();
-                              await prefs.setString('reader_bookmarks_$volumeNumber', jsonEncode(bookmarks));
+                              await prefs.setString('reader_bookmarks_${widget.volumeNumber}', jsonEncode(bookmarks));
                               if (sheetContext.mounted) Navigator.pop(sheetContext);
                               if (mounted) _showBookmarks();
                             },

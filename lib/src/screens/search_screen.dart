@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -252,9 +251,9 @@ class _SearchScreenState extends State<SearchScreen> {
           break;
       }
     } catch (_) {
-      if (_searchGeneration != generation) break;
-      if (!mounted) break;
-      setState(() => _message = 'تعذّر إتمام البحث. حاول مرة أخرى.');
+      if (mounted && _searchGeneration == generation) {
+        setState(() => _message = 'تعذّر إتمام البحث. حاول مرة أخرى.');
+      }
     }
     if (mounted && _searchGeneration == generation) {
       setState(() => _searching = false);
@@ -385,9 +384,9 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   /// تمييز الكلمات المطابقة داخل المقتطف باستخدام Background.
-  List<ui.TextSpan> _highlightExcerpt(String excerpt, List<String> terms) {
-    if (terms.isEmpty) return [ui.TextSpan(text: excerpt)];
-    final spans = <ui.TextSpan>[];
+  List<TextSpan> _highlightExcerpt(String excerpt, List<String> terms) {
+    if (terms.isEmpty) return [TextSpan(text: excerpt)];
+    final spans = <TextSpan>[];
     var remaining = excerpt;
     while (remaining.isNotEmpty) {
       int bestPos = remaining.length;
@@ -400,13 +399,13 @@ class _SearchScreenState extends State<SearchScreen> {
         }
       }
       if (bestTerm.isEmpty) {
-        spans.add(ui.TextSpan(text: remaining));
+        spans.add(TextSpan(text: remaining));
         break;
       }
       if (bestPos > 0) {
-        spans.add(ui.TextSpan(text: remaining.substring(0, bestPos)));
+        spans.add(TextSpan(text: remaining.substring(0, bestPos)));
       }
-      spans.add(ui.TextSpan(
+      spans.add(TextSpan(
         text: remaining.substring(bestPos, bestPos + bestTerm.length),
         style: const TextStyle(
           backgroundColor: Color(0xFFFFEB3B),

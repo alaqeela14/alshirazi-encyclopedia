@@ -179,6 +179,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
         volume: volume,
         library: widget.library,
         initialPage: (note['pageNumber'] as int?) ?? 1,
+        forceInitialPage: true,
       ),
     ));
   }

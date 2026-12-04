@@ -151,6 +151,15 @@ jobs:
       - name: Verify lib tree after generate
         run: find lib -type f | sort
 
+      - name: Verify personal notes and search history features
+        run: |
+          set -euo pipefail
+          test -f lib/src/screens/personal_notes_screen.dart
+          grep -q "personal_notes_screen.dart" lib/src/app.dart
+          grep -q "personal_notes_v1" lib/src/screens/personal_notes_screen.dart
+          grep -q "search_history_v1" lib/src/screens/search_screen.dart
+          echo "Personal notes and persistent search history are present"
+
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings || true
 

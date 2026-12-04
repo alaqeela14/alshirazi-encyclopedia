@@ -57,8 +57,8 @@ class SearchIndexService {
     final normalized = normalizeArabic(query);
     if (normalized.isEmpty) return const [];
 
-    // FTS5 token search avoids scanning the entire 414 MB text table for every
-    // keystroke. Every word in a multiword query must occur in the same page.
+    // FTS4 is used for compatibility with Android's system SQLite. Every word
+    // in a multiword query must occur in the same indexed page.
     final terms = normalized
         .split(RegExp(r'\s+'))
         .where((term) => term.isNotEmpty)
@@ -75,7 +75,7 @@ class SearchIndexService {
       JOIN search_index AS s ON s.rowid = search_fts.rowid
       JOIN books AS b ON b.book_id = s.book_id
       WHERE search_fts MATCH ?
-      ORDER BY bm25(search_fts), s.book_id, s.page_number
+      ORDER BY s.book_id, s.page_number
       LIMIT ?
     ''', [terms.first, matchExpression, limit]);
 

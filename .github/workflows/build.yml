@@ -1,5 +1,7 @@
 name: android
 
+# Rebuild the full Android package whenever application source changes.
+
 on:
   push:
     branches: [main]

@@ -52,9 +52,10 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
   Future<void> _editNote({Map<String, dynamic>? existing}) async {
     final title = TextEditingController(text: existing?['title'] as String? ?? '');
     final body = TextEditingController(text: existing?['body'] as String? ?? '');
+    final quote = TextEditingController(text: existing?['quote'] as String? ?? '');
     int? selectedVolume = existing?['volumeNumber'] as int?;
     final pageController = TextEditingController(
-      text: existing?['pageNumber'] == null ? '' : '${existing!['pageNumber']}',
+      text: existing?['pageNumber']?.toString() ?? '',
     );
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -80,6 +81,14 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                       minLines: 5,
                       maxLines: 10,
                       decoration: const InputDecoration(labelText: 'اكتب ملاحظتك أو الفائدة العلمية', alignLabelWithHint: true, border: OutlineInputBorder()),
+                      textDirection: TextDirection.rtl,
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: quote,
+                      minLines: 2,
+                      maxLines: 4,
+                      decoration: const InputDecoration(labelText: 'النص المقتبس (اختياري)', alignLabelWithHint: true, border: OutlineInputBorder()),
                       textDirection: TextDirection.rtl,
                     ),
                     const SizedBox(height: 12),
@@ -115,6 +124,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                   Navigator.pop(dialogContext, {
                     'title': title.text.trim(),
                     'body': body.text.trim(),
+                    'quote': quote.text.trim(),
                     'volumeNumber': selectedVolume,
                     'pageNumber': page != null && page > 0 ? page : null,
                   });
@@ -128,6 +138,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
     );
     title.dispose();
     body.dispose();
+    quote.dispose();
     pageController.dispose();
     if (result == null) return;
     final now = DateTime.now().toIso8601String();
@@ -226,6 +237,17 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                                 ],
                               ),
                               Text(note['body'] as String? ?? '', style: const TextStyle(height: 1.7)),
+                              if ((note['quote'] as String? ?? '').trim().isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text('«${note['quote']}»', style: const TextStyle(height: 1.6, fontStyle: FontStyle.italic)),
+                                ),
+                              ],
                               if (number != null) ...[
                                 const SizedBox(height: 10),
                                 Row(

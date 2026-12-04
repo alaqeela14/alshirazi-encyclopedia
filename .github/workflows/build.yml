@@ -93,7 +93,7 @@ jobs:
           db.execute("PRAGMA optimize")
           db.close()
 
-          epub_files = list(library.glob("Alfiqh_*.epub"))
+          epub_files = [p for p in library.glob("Alfiqh_*.epub") if re.fullmatch(r"Alfiqh_\\d+\\.epub", p.name)]
           if len(epub_files) != 121:
               raise SystemExit(f"Expected 121 EPUBs, found {len(epub_files)}")
           print(f"Validated {books} volumes, {rows} searchable text segments, and {len(epub_files)} EPUB files")

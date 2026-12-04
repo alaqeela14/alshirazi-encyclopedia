@@ -43,14 +43,14 @@ class SearchIndexService {
   static String normalizeArabic(String value) {
     var s = value;
     const marks =
-        '\\u064B\\u064C\\u064D\\u064E\\u064F\\u0650\\u0651\\u0652\\u0653\\u0654\\u0655\\u0656\\u0657\\u0658\\u0659\\u065A\\u065B\\u065C\\u065D\\u065E\\u065F\\u0670';
+        '\u064B\u064C\u064D\u064E\u064F\u0650\u0651\u0652\u0653\u0654\u0655\u0656\u0657\u0658\u0659\u065A\u065B\u065C\u065D\u065E\u065F\u0670';
     for (final rune in marks.runes) {
       s = s.replaceAll(String.fromCharCode(rune), '');
     }
-    s = s.replaceAll('\\u0640', '');
+    s = s.replaceAll('\u0640', '');
     s = s.replaceAll(RegExp('[إأآٱ]'), 'ا').replaceAll('ى', 'ي');
     s = s.replaceAll('صلوة', 'صلاة').replaceAll('ة', 'ه');
-    return s.replaceAll(RegExp(r'\\s+'), ' ').trim().toLowerCase();
+    return s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
   }
 
   Future<List<SearchHit>> search(String query, {int limit = 100}) async {
@@ -60,12 +60,12 @@ class SearchIndexService {
     // FTS5 token search avoids scanning the entire 414 MB text table for every
     // keystroke. Every word in a multiword query must occur in the same page.
     final terms = normalized
-        .split(RegExp(r'\\s+'))
+        .split(RegExp(r'\s+'))
         .where((term) => term.isNotEmpty)
         .toList(growable: false);
     if (terms.isEmpty) return const [];
     final matchExpression = terms
-        .map((term) => '"${term.replaceAll('"', '""')}"')
+        .map((term) => '"' + term.replaceAll('"', '""') + '"')
         .join(' AND ');
 
     final rows = await _db.rawQuery('''
@@ -83,7 +83,7 @@ class SearchIndexService {
       bookId: r['book_id'] as int,
       title: r['title'] as String,
       epubFile: r['epub_file'] as String,
-      pageNumber: int.parse('${r['page_number']}'),
+      pageNumber: int.parse(r['page_number'].toString()),
       excerpt: r['excerpt'] as String? ?? '',
     )).toList(growable: false);
   }
@@ -92,7 +92,7 @@ class SearchIndexService {
   Future<String> ensureEpub(String fileName) async {
     final safeName = p.basename(fileName);
     if (safeName != fileName ||
-        !RegExp(r'^Alfiqh_\\d+\\.epub$').hasMatch(safeName)) {
+        !RegExp(r'^Alfiqh_\d+\.epub$').hasMatch(safeName)) {
       throw const FormatException('اسم ملف الكتاب غير صالح');
     }
 

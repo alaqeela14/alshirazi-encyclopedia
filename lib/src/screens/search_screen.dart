@@ -30,7 +30,7 @@ class _SearchScreenState extends State<SearchScreen> {
   List<Volume> _volumes = [];
   bool _loading = true, _searching = false, _openingBook = false;
   String? _message;
-  Timer? _debounce;
+  int _searchGeneration = 0;
   List<String> _history = [];
 
   static const _historyKey = 'search_history_v1';
@@ -167,50 +167,89 @@ class _SearchScreenState extends State<SearchScreen> {
   Future<void> _search({bool unfocus = true, bool recordHistory = true}) async {
     if (unfocus) FocusScope.of(context).unfocus();
     final q = _query.text.trim();
-    if (q.isEmpty) { setState(() => _message = 'أدخل عبارة البحث أولاً'); return; }
+    final generation = ++_searchGeneration;
+    if (q.isEmpty) {
+      if (mounted) setState(() {
+        _searching = false;
+        _hits = [];
+        _volumes = [];
+        _message = 'أدخل عبارة البحث أولاً';
+      });
+      return;
+    }
     if (recordHistory) await _recordSearch(q);
-    setState(() { _searching = true; _message = null; _hits = []; _volumes = []; });
+    if (!mounted || generation != _searchGeneration) return;
+    setState(() {
+      _searching = true;
+      _message = null;
+      _hits = [];
+      _volumes = [];
+    });
+
+    List<SearchHit> hits = [];
+    List<Volume> volumes = [];
+    String? message;
     try {
       switch (_mode) {
         case _Mode.words:
-          if (_index == null) { _message = 'تعذّر تجهيز البحث دون اتصال. يرجى إعادة فتح صفحة البحث.'; break; }
-          _hits = await _index!.search(q);
-          if (_hits.isEmpty) _message = 'لا توجد كلمة مطابقة في الموسوعة';
+          if (_index == null) {
+            message = 'تعذّر تجهيز البحث دون اتصال. يرجى إعادة فتح صفحة البحث.';
+          } else {
+            hits = await _index!.search(q);
+            if (hits.isEmpty) message = 'لا توجد كلمة مطابقة في الموسوعة';
+          }
           break;
         case _Mode.names:
-          _volumes = widget.catalog.search(q);
-          if (_volumes.isEmpty) _message = 'لا توجد كتب بهذا الاسم';
+          volumes = widget.catalog.search(q);
+          if (volumes.isEmpty) message = 'لا توجد كتب بهذا الاسم';
           break;
         case _Mode.number:
           final v = int.tryParse(q);
           final found = v == null ? null : widget.catalog.byNumber(v);
-          if (found != null) _volumes = [found];
-          else _message = 'لم نعثر على موسوعة بهذا الرقم';
+          if (found != null) volumes = [found];
+          else message = 'لم نعثر على موسوعة بهذا الرقم';
           break;
         case _Mode.page:
           final page = int.tryParse(q);
           final found = _volumeNumber == null ? null : widget.catalog.byNumber(_volumeNumber!);
-          if (page == null || page < 1) _message = 'أدخل رقم صفحة صحيحاً';
-          else if (found == null) _message = 'اختر رقم الموسوعة أولاً';
-          else { _volumes = [found]; _message = 'اضغط على الكتاب لفتحه، ثم انتقل إلى الصفحة المطلوبة ($page)'; }
+          if (page == null || page < 1) message = 'أدخل رقم صفحة صحيحاً';
+          else if (found == null) message = 'اختر رقم الموسوعة أولاً';
+          else {
+            volumes = [found];
+            message = 'اضغط على الكتاب لفتحه، ثم انتقل إلى الصفحة المطلوبة ($page)';
+          }
           break;
       }
-    } catch (_) { _message = 'تعذّر إتمام البحث. حاول مرة أخرى.'; }
-    if (mounted) setState(() => _searching = false);
+    } catch (_) {
+      message = 'تعذّر إتمام البحث. حاول مرة أخرى.';
+    }
+    if (!mounted || generation != _searchGeneration) return;
+    setState(() {
+      _hits = hits;
+      _volumes = volumes;
+      _message = message;
+      _searching = false;
+    });
   }
 
   void _onQueryChanged(String value) {
-    _debounce?.cancel();
-    _hits = [];
-    _message = null;
-    if (_mode != _Mode.words || value.trim().isEmpty || _loading) {
+    // Run the indexed query immediately on each text change; a generation
+    // counter prevents an older, slower query replacing newer results.
+    if (value.trim().isEmpty) {
+      _searchGeneration++;
+      setState(() {
+        _searching = false;
+        _hits = [];
+        _volumes = [];
+        _message = null;
+      });
+      return;
+    }
+    if (_loading) {
       setState(() {});
       return;
     }
-    _debounce = Timer(const Duration(milliseconds: 250), () {
-      if (mounted) _search(unfocus: false, recordHistory: false);
-    });
-    setState(() {});
+    _search(unfocus: false, recordHistory: false);
   }
 
   Future<void> _openHit(SearchHit hit) async {
@@ -240,7 +279,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   @override
-  void dispose() { _debounce?.cancel(); _query.dispose(); _index?.close(); super.dispose(); }
+  void dispose() { _searchGeneration++; _query.dispose(); _index?.close(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) => Directionality(
@@ -284,7 +323,7 @@ class _SearchScreenState extends State<SearchScreen> {
             onChanged: _onQueryChanged,
             onSubmitted: (_) => _search(),
             decoration: InputDecoration(hintText: _hint, prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(icon: const Icon(Icons.clear), onPressed: () { _debounce?.cancel(); _query.clear(); setState(() { _hits = []; _volumes = []; _message = null; }); }),
+              suffixIcon: IconButton(icon: const Icon(Icons.clear), onPressed: () { _searchGeneration++; _query.clear(); setState(() { _searching = false; _hits = []; _volumes = []; _message = null; }); }),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
           ),
         ),

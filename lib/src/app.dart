@@ -8,6 +8,7 @@ import 'services/library_service.dart';
 import 'screens/reader_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/search_screen.dart';
+import 'screens/personal_notes_screen.dart';
 
 const _green = Color(0xFF174B3A);
 const _cream = Color(0xFFF8F9F7);
@@ -277,6 +278,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 _DrawerEntry(title: 'الكتب المحمّلة', onTap: () {
                   _scaffoldKey.currentState?.closeDrawer();
                   setState(() => _downloadedOnly = true);
+                }),
+                _DrawerEntry(title: 'الملاحظات الشخصية', onTap: () {
+                  _scaffoldKey.currentState?.closeDrawer();
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => PersonalNotesScreen(
+                    catalog: widget.catalog, library: _library,
+                  )));
                 }),
                 _DrawerEntry(title: 'الإعدادات', onTap: () {
                   _scaffoldKey.currentState?.closeDrawer();

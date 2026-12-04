@@ -57,16 +57,18 @@ jobs:
           library = Path("assets/fiqh-library")
           db_path = library / "search-index.sqlite"
           db = sqlite3.connect(db_path)
+          # FTS4 is broadly available in Android's bundled SQLite. FTS5 is not
+          # enabled in every Android system SQLite build and caused offline
+          # database initialization to fail on affected devices.
+          db.execute("DROP TABLE IF EXISTS search_fts")
           db.execute("""
-              CREATE VIRTUAL TABLE IF NOT EXISTS search_fts
-              USING fts5(
-                  normalized,
-                  content='search_index',
-                  content_rowid='rowid',
-                  tokenize='unicode61'
-              )
+              CREATE VIRTUAL TABLE search_fts
+              USING fts4(normalized, tokenize=unicode61)
           """)
-          db.execute("INSERT INTO search_fts(search_fts) VALUES('rebuild')")
+          db.execute("""
+              INSERT INTO search_fts(rowid, normalized)
+              SELECT rowid, normalized FROM search_index
+          """)
           db.commit()
 
           books = db.execute("SELECT COUNT(*) FROM books").fetchone()[0]

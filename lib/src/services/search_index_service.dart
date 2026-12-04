@@ -103,6 +103,8 @@ class SearchIndexService {
     final args = <Object?>[];
     late final List<Map<String, Object?>> rows;
 
+    late final List<Map<String, Object?>> rows;
+
     if (useFts5) {
       // استخدام FTS5 للبحث السريع
       final ftsQuery = terms

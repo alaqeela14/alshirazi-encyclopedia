@@ -76,7 +76,7 @@ jobs:
           sample = db.execute(
               "SELECT normalized FROM search_index WHERE normalized <> '' LIMIT 1"
           ).fetchone()
-          tokens = re.findall(r"[\\w]+", sample[0]) if sample else []
+          tokens = re.findall(r"[\w]+", sample[0]) if sample else []
           if not tokens:
               raise SystemExit("No searchable Arabic text found in the database")
           test = db.execute(

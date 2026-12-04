@@ -14,6 +14,7 @@ class SearchHit {
     required this.epubFile,
     required this.pageNumber,
     required this.excerpt,
+    required this.matchedTerms,
   });
 
   final int bookId;
@@ -21,14 +22,26 @@ class SearchHit {
   final String epubFile;
   final int pageNumber;
   final String excerpt;
+  /// الكلمات التي تطابقت فعليًا في هذه النتيجة (للتمييز في الواجهة).
+  final List<String> matchedTerms;
 }
 
-/// Offline full-text search over all 121 volumes.
+/// محرك بحث كامل في النص لجميع المجلدات الـ121.
+///
+/// يعمل على جدول `search_index` مباشرة (أعمدة: text, normalized, book_id, page_number, anchor)
+/// دون الاعتماد على جدول FTS افتراضي، لضمان التوافق مع قاعدة البيانات المنشورة.
 class SearchIndexService {
   SearchIndexService._(this._db, this.libraryDirectory);
 
   final Database _db;
   final Directory libraryDirectory;
+
+  /// عداد جيل الاستعلام: يُزاد مع كل بحث جديد لمنع ظهور نتائج استعلام سابق
+  /// بعد كتابة استعلام أحدث (يمنع إظهار نتائج قديمة في واجهة المستخدم).
+  int _searchGeneration = 0;
+
+  /// العداد الحالي للجيل (للقراءة من الواجهة).
+  int get currentGeneration => _searchGeneration;
 
   static Future<SearchIndexService> openOffline() async {
     final db = await DatabaseHelper.database;
@@ -54,43 +67,110 @@ class SearchIndexService {
     return s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
   }
 
-  Future<List<SearchHit>> search(String query, {int limit = 100}) async {
+  /// يبدأ جيل استعلام جديد ويعيد رقمه. يُستدعى في بداية كل عملية بحث.
+  int _beginGeneration() {
+    _searchGeneration++;
+    return _searchGeneration;
+  }
+
+  /// يبحث في النص الكامل مع دعم:
+  /// - [phrase] إذا كان صحيحًا، تُعالج الاستعلام كعبارة كاملة (تطابق دقيق)
+  /// - [volumeNumbers] إذا كان غير فارغ، يقتصر البحث على هذه المجلدات فقط
+  /// - إرجاع مقتطف نصي مع الكلمات المطابقة للتمييز
+  Future<List<SearchHit>> search({
+    required String query,
+    int limit = 100,
+    bool phrase = false,
+    List<int>? volumeNumbers,
+  }) async {
     final normalized = normalizeArabic(query);
     if (normalized.isEmpty) return const [];
 
-    final terms = normalized
-        .split(RegExp(r'\s+'))
-        .where((term) => term.isNotEmpty)
-        .toList(growable: false);
-    if (terms.isEmpty) return const [];
-    final matchExpression = terms
-        .map((term) => '"' + term.replaceAll('"', '""') + '"')
-        .join(' AND ');
+    final generation = _beginGeneration();
 
+    // بناء شروط LIKE بناءً على نوع البحث
+    final terms = phrase
+        ? [normalized]
+        : normalized
+            .split(RegExp(r'\s+'))
+            .where((term) => term.isNotEmpty)
+            .toList(growable: false);
+
+    if (terms.isEmpty) return const [];
+
+    // بناء شروط SQL
+    final whereClauses = <String>[];
+    final args = <Object?>[];
+
+    // كل مصطلح يجب أن يظهر في نفس الصفحة (AND بين المصطلحات)
+    for (final term in terms) {
+      // البحث عن المصطلح كنص كامل داخل الحقل المطوّر
+      whereClauses.add('s.normalized LIKE ?');
+      args.add('%$term%');
+    }
+
+    // تصفية مجلدات محددة إذا طُلب
+    if (volumeNumbers != null && volumeNumbers.isNotEmpty) {
+      final placeholders = volumeNumbers.map((_) => '?').join(',');
+      whereClauses.add('s.book_id IN ($placeholders)');
+      args.addAll(volumeNumbers);
+    }
+
+    final whereClause = whereClauses.join(' AND ');
+
+    // جلب نتائج مع مقتطف نصي
+    // نستخدم substr على العمود النصي الأصلي لاستخراج مقتطف حول أولOccurrence
     final rows = await _db.rawQuery('''
       SELECT s.book_id, b.title, b.epub_file, s.page_number,
-             substr(s.text, max(1, instr(s.normalized, ?) - 70), 180) AS excerpt
-      FROM search_fts
-      JOIN search_index AS s ON s.rowid = search_fts.rowid
-      JOIN books AS b ON b.book_id = s.book_id
-      WHERE search_fts MATCH ?
-      ORDER BY bm25(search_fts), s.book_id, s.page_number
+             s.text, s.normalized
+      FROM search_index s
+      JOIN books b ON b.book_id = s.book_id
+      WHERE $whereClause
+      ORDER BY s.book_id, s.page_number
       LIMIT ?
-    ''', [terms.first, matchExpression, limit]);
+    ''', [...args, limit]);
 
-    return rows.map((r) => SearchHit(
-          bookId: r['book_id'] as int,
-          title: r['title'] as String,
-          epubFile: r['epub_file'] as String,
-          pageNumber: int.parse(r['page_number'].toString()),
-          excerpt: r['excerpt'] as String? ?? '',
-        )).toList(growable: false);
+    if (_searchGeneration != generation) {
+      // استعلام أحدث بدأ أثناء تنفيذ هذا الاستعلام، تجاهل نتائجه
+      return const [];
+    }
+
+    return rows.map((r) {
+      final text = r['text'] as String? ?? '';
+      final normalizedText = r['normalized'] as String? ?? '';
+
+      // العثور على موقع أول مصطلح مطابق في النص المطوّر لإظهار مقتطف
+      int matchPos = 0;
+      List<String> foundTerms = [];
+      for (final term in terms) {
+        final pos = normalizedText.indexOf(term);
+        if (pos >= 0) {
+          if (matchPos == 0 || pos < matchPos) matchPos = pos;
+          foundTerms.add(term);
+        }
+      }
+
+      // استخراج مقتطف حول موقع المطابقة (حتى 200 حرف)
+      final start = matchPos > 60 ? matchPos - 60 : 0;
+      final end = (matchPos + 140) < text.length ? matchPos + 140 : text.length;
+      String excerpt = text.substring(start, end);
+      if (start > 0) excerpt = '…$excerpt';
+      if (end < text.length) excerpt = '$excerpt…';
+
+      return SearchHit(
+        bookId: r['book_id'] as int,
+        title: r['title'] as String,
+        epubFile: r['epub_file'] as String,
+        pageNumber: int.parse(r['page_number'].toString()),
+        excerpt: excerpt,
+        matchedTerms: foundTerms,
+      );
+    }).toList(growable: false);
   }
 
-  /// Copies the selected EPUB from bundled assets to app storage.
+  /// نسخ ملف EPUB المحدد من الأصول المضمّنة إلى تخزين التطبيق.
   ///
-  /// Falls back to downloading the EPUB from the release when it is not
-  /// bundled, so search results always open.
+  /// في حالة عدم وجوده في الأصول (بناء كامل)، يتم تنزيله من الإصدار.
   Future<String> ensureEpub(String fileName) async {
     final safeName = p.basename(fileName);
     if (safeName != fileName ||
@@ -107,7 +187,7 @@ class SearchIndexService {
           flush: true,
         );
       } catch (_) {
-        // Not bundled (full build): fetch it from the release instead.
+        // غير مضمن (بناء كامل): جلبه من الإصدار بدلاً من ذلك.
         await _downloadEpub(safeName, file);
       }
     }
@@ -140,6 +220,6 @@ class SearchIndexService {
   }
 
   Future<void> close() async {
-    // DatabaseHelper owns the singleton database lifecycle.
+    // DatabaseHelper يمتلك دورة حياة قاعدة البيانات الواحدة.
   }
 }

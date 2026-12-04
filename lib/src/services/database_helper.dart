@@ -8,16 +8,16 @@ import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:sqflite/sqflite.dart';
 
-/// Handles the offline search database for all 121 volumes.
+/// يدير قاعدة بيانات البحث دون اتصال لجميع المجلدات الـ121.
 ///
-/// Resolution order:
-///   1. Already-installed database at the target path (validated).
-///   2. Single-file database bundled in assets (produced by CI).
-///   3. Split pieces described by search-index-manifest.json (legacy).
-///   4. Downloaded on demand from the GitHub release (see [ensureDownloaded]).
+/// ترتيب resolución:
+///   1. قاعدة البيانات المثبتة بالفعل على المسار المستهدف (يتم التحقق منها).
+///   2. قاعدة البيانات المفردة المضمنة في assets (ينتجها CI).
+///   3. القطع الموصوفة في search-index-manifest.json (نهج قديم).
+///   4. التنزيل عند الطلب من إصدار GitHub (انظر [ensureDownloaded]).
 ///
-/// The UI never blocks: call [ensureDownloaded] and listen to [downloadProgress]
-/// while showing your own progress indicator.
+/// واجهة المستخدم لا تتجمد مطلقًا: استدعي [ensureDownloaded] وراقبي [downloadProgress]
+/// لعرض مؤشر التقدم الخاص بك.
 class DatabaseHelper {
   DatabaseHelper._();
 
@@ -29,16 +29,16 @@ class DatabaseHelper {
   static bool _isDownloading = false;
   static String? _downloadError;
 
-  /// Progress of the on-demand download, 0.0 .. 1.0.
+  /// تقدم التنزيل عند الطلب، 0.0 .. 1.0.
   static double get downloadProgress => _downloadProgress;
 
-  /// True while the database is being fetched from the release.
+  /// صحيح أثناء جلب القاعدة من الإصدار.
   static bool get isDownloading => _isDownloading;
 
-  /// Last download error, or null.
+  /// آخر خطأ في التنزيل، أو null.
   static String? get downloadError => _downloadError;
 
-  /// True when a usable database is already available.
+  /// صحيح عندما تكون قاعدة بيانات قابلة للاستخدام متوفرة.
   static bool get isReady => _database != null;
 
   static const String _releaseUrl =
@@ -50,7 +50,7 @@ class DatabaseHelper {
   }
 
   static Future<Database> get database async {
-    if (_database != null) return _database!;
+    if (_database != null && _database!.isOpen) return _database!;
     _opening ??= _initDB();
     try {
       _database = await _opening!;
@@ -60,24 +60,22 @@ class DatabaseHelper {
     }
   }
 
-  /// Downloads the database when it is not available in assets or on disk.
+  /// يحمل قاعدة البيانات عندما تكون غير متوفرة في assets أو على القرص.
   ///
-  /// Safe to call repeatedly: concurrent calls share the same future.
-  /// Returns true when a database is available afterwards.
+  /// آمنة للاستدعاء المتكرر: المكالمات المتزامنة تشترك في نفس المستقبل.
+  /// تعيد true عندما تكون قاعدة بيانات متوفرة بعد ذلك.
   static Future<bool> ensureDownloaded({String? url}) async {
-    // Already open?
-    if (_database != null) return true;
+    if (_database != null && _database!.isOpen) return true;
 
-    // Download already running?
     if (_download != null) {
       await _download;
-      return _database != null;
+      return _database != null && _database!.isOpen;
     }
 
     _download = _downloadDatabase(url ?? _releaseUrl);
     try {
       await _download;
-      return _database != null;
+      return _database != null && _database!.isOpen;
     } finally {
       _download = null;
     }
@@ -151,7 +149,7 @@ class DatabaseHelper {
     final path = _databasePath();
     final file = File(path);
 
-    // 1. Existing database.
+    // 1. قاعدة بيانات موجودة بالفعل.
     if (await databaseExists(path)) {
       try {
         return await _openAndValidate(path);
@@ -164,7 +162,7 @@ class DatabaseHelper {
 
     await Directory(p.dirname(path)).create(recursive: true);
 
-    // 2. Single-file database bundled by CI into assets/fiqh-library/.
+    // 2. قاعدة بيانات مفردة مضمنة من قبل CI في assets/fiqh-library/.
     try {
       final data = await rootBundle.load('assets/fiqh-library/search-index.sqlite');
       await file.writeAsBytes(
@@ -173,10 +171,10 @@ class DatabaseHelper {
       );
       return await _openAndValidate(path);
     } catch (_) {
-      // Not bundled; continue.
+      // غير مضمّن؛ استمر.
     }
 
-    // 3. Legacy split pieces.
+    // 3. القطع المجزأة legacy.
     try {
       final manifestText = await rootBundle.loadString(
         'assets/fiqh-library/search-index-manifest.json',
@@ -207,7 +205,7 @@ class DatabaseHelper {
       await temporary.rename(path);
       return await _openAndValidate(path);
     } catch (_) {
-      // Nothing bundled: the caller must use ensureDownloaded().
+      // لا شيء مضمن: يجب على المتصل استخدام ensureDownloaded().
     }
 
     throw const FormatException(
@@ -218,11 +216,12 @@ class DatabaseHelper {
   static Future<Database> _openAndValidate(String path) async {
     final db = await openDatabase(path, readOnly: true);
     try {
+      // التحقق من وجود الجداول المطلوبة (search_index وليس search_fts افتراضيًا)
       final tables = await db.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('books','search_index','search_fts')",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('books','search_index')",
       );
       final names = tables.map((row) => row['name']).toSet();
-      if (!names.containsAll({'books', 'search_index', 'search_fts'})) {
+      if (!names.containsAll({'books', 'search_index'})) {
         throw const FormatException('قاعدة البحث الشاملة غير مكتملة');
       }
 
@@ -238,11 +237,29 @@ class DatabaseHelper {
         );
       }
 
-      await db.rawQuery('SELECT rowid FROM search_fts LIMIT 1');
-      await db.rawQuery('SELECT book_id, title, epub_file FROM books LIMIT 1');
-      await db.rawQuery(
-        'SELECT book_id, page_number, normalized, text FROM search_index LIMIT 1',
+      // التحقق من وجود بيانات نصية فعلية في الفهرس
+      final rowCount = Sqflite.firstIntValue(
+        await db.rawQuery('SELECT COUNT(*) FROM search_index'),
       );
+      if (rowCount == 0) {
+        throw const FormatException('قاعدة البحث لا تحتوي على بيانات نصية مفهرسة');
+      }
+
+      // التحقق من الأعمدة المتوقعة
+      final columns = await db.rawQuery('PRAGMA table_info(search_index)');
+      final columnNames = columns.map((c) => c['name'] as String).toSet();
+      if (!columnNames.containsAll({'text', 'normalized', 'book_id', 'page_number'})) {
+        throw const FormatException('أعمدة قاعدة البحث غير متوقعة');
+      }
+
+      // اختبار استعلام فعلي على جدولين مجلدين متبعدين (1 و 121)
+      await db.rawQuery(
+        'SELECT COUNT(*) FROM search_index WHERE book_id = 1 LIMIT 1',
+      );
+      await db.rawQuery(
+        'SELECT COUNT(*) FROM search_index WHERE book_id = 121 LIMIT 1',
+      );
+
       return db;
     } catch (_) {
       await db.close();
@@ -251,6 +268,7 @@ class DatabaseHelper {
   }
 
   static Future<void> close() async {
+    // لا نغلق القاعدة أثناء استعلام نشط؛ يُستدعى فقط عند إعادة الإعداد أو الإغلاق النهائي.
     await _database?.close();
     _database = null;
   }

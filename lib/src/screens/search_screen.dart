@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +14,15 @@ import 'epub_reader_screen.dart' as epub;
 import 'reader_screen.dart' as pdf;
 
 enum _Mode { names, words, page, number }
+
+/// مصدر البحث لخيار «بحث بالكلمات».
+enum _SearchSource { offline, online }
+
+/// اختيار المجلدات للبحث.
+enum _VolumeSelection { all, single, multiple }
+
+/// نوع البحث النصي.
+enum _SearchType { word, words, phrase }
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key, required this.catalog, required this.library});
@@ -32,10 +42,20 @@ class _SearchScreenState extends State<SearchScreen> {
   List<Volume> _volumes = [];
   bool _searching = false, _openingBook = false;
 
-  /// True until the offline database is ready (bundled or downloaded).
+  /// صحيح حتى تصبح قاعدة البيانات غير المتصلة جاهزة (مضمّنة أو محمّلة).
   bool _preparing = true;
   bool _preparingError = false;
   double _downloadProgress = 0.0;
+
+  /// إعدادات «بحث بالكلمات».
+  _SearchSource _source = _SearchSource.offline;
+  _VolumeSelection _volumeSelection = _VolumeSelection.all;
+  _SearchType _searchType = _SearchType.word;
+  final List<int> _selectedVolumes = [];
+  Set<int> _multipleSelected = {};
+
+  /// عداد جيل البحث لمنع ظهور نتائج استعلام قديم بعد كتابة استعلام أحدث.
+  int _searchGeneration = 0;
 
   String? _message;
   Timer? _debounce;
@@ -70,12 +90,13 @@ class _SearchScreenState extends State<SearchScreen> {
     await prefs.setString(_historyKey, jsonEncode(_history));
   }
 
-  /// Opens the database if available; otherwise downloads it in the
-  /// background while leaving the UI fully interactive.
+  /// يفتح قاعدة البيانات إذا كانت متوفرة؛ وإلا يحملها في الخلفية
+  /// مع ترك الواجهة تفاعلية بالكامل.
   Future<void> _prepare() async {
-    if (!mounted) setState(() { _preparing = true; _preparingError = false; });
+    if (!mounted) return;
+    setState(() { _preparing = true; _preparingError = false; });
 
-    // Fast path: already bundled or previously downloaded.
+    // المسار السريع: قاعدة موجودة مسبقاً (مضمّنة أو محمّلة سابقاً)
     try {
       final opened = await SearchIndexService.openOffline();
       if (!mounted) { await opened.close(); return; }
@@ -84,7 +105,7 @@ class _SearchScreenState extends State<SearchScreen> {
       }
       return;
     } catch (_) {
-      // Not available yet: fall through to the download path.
+      // غير متوفرة بعد؛ انتقل إلى مسار التنزيل
     }
 
     final ok = await DatabaseHelper.ensureDownloaded();
@@ -95,7 +116,11 @@ class _SearchScreenState extends State<SearchScreen> {
         final opened = await SearchIndexService.openOffline();
         if (!mounted) { await opened.close(); return; }
         if (mounted) {
-          setState(() { _index = opened; _preparing = false; _preparingError = false; });
+          setState(() {
+            _index = opened;
+            _preparing = false;
+            _preparingError = false;
+          });
         }
       } catch (_) {
         if (mounted) setState(() { _preparing = false; _preparingError = true; });
@@ -105,9 +130,10 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
-  /// Retries preparation after a failure, without leaving the screen.
+  /// إعادة المحاولة بعد فشل، دون مغادرة الشاشة.
   Future<void> _retryPrepare() async {
     await DatabaseHelper.close();
+    if (!mounted) return;
     setState(() { _index = null; _preparingError = false; });
     await _prepare();
   }
@@ -119,8 +145,16 @@ class _SearchScreenState extends State<SearchScreen> {
         _Mode.number => 'أدخل رقم الموسوعة',
       };
 
+  /// صحيح عندما يكون البحث متاحاً (لا تجميد، génération حديثة).
   bool get _canSearch =>
       !_searching && (_mode == _Mode.words ? _index != null : true);
+
+  /// начинает جيل بحث جديد ويعيد رقمه. أي استدعاء لـ setState بعد استعلام أقدم
+  /// سيتجاهل نتائجه لأن الجيل تغيّر.
+  int _beginSearch() {
+    _searchGeneration++;
+    return _searchGeneration;
+  }
 
   Future<void> _search({bool unfocus = true, bool recordHistory = true}) async {
     if (unfocus) FocusScope.of(context).unfocus();
@@ -130,46 +164,97 @@ class _SearchScreenState extends State<SearchScreen> {
       return;
     }
     if (recordHistory) await _recordSearch(q);
-    setState(() { _searching = true; _message = null; _hits = []; _volumes = []; });
+
+    final generation = _beginSearch();
+    setState(() {
+      _searching = true;
+      _message = null;
+      _hits = [];
+      _volumes = [];
+    });
+
     try {
       switch (_mode) {
         case _Mode.words:
           if (_index == null) {
+            if (_searchGeneration != generation) break;
             _message = _preparing
                 ? 'جارٍ تجهيز البحث، انتظر لحظات…'
                 : 'تعذّر تجهيز البحث. اضغط إعادة المحاولة.';
             break;
           }
-          _hits = await _index!.search(q);
-          if (_hits.isEmpty) _message = 'لا توجد كلمة مطابقة في الموسوعة';
+          final List<int>? volumes;
+          switch (_volumeSelection) {
+            case _VolumeSelection.all:
+              volumes = null;
+              break;
+            case _VolumeSelection.single:
+              volumes = _volumeNumber != null ? [_volumeNumber!] : null;
+              break;
+            case _VolumeSelection.multiple:
+              volumes = _multipleSelected.isNotEmpty
+                  ? _multipleSelected.toList()
+                  : null;
+              break;
+          }
+          final hits = await _index!.search(
+            query: q,
+            limit: 100,
+            phrase: _searchType == _SearchType.phrase,
+            volumeNumbers: volumes,
+          );
+          if (_searchGeneration != generation) break;
+          if (!mounted) break;
+          setState(() {
+            _hits = hits;
+            if (hits.isEmpty) _message = 'لا توجد كلمة مطابقة في الموسوعة';
+          });
           break;
+
         case _Mode.names:
-          _volumes = widget.catalog.search(q);
-          if (_volumes.isEmpty) _message = 'لا توجد كتب بهذا الاسم';
+          final found = widget.catalog.search(q);
+          if (_searchGeneration != generation) break;
+          if (!mounted) break;
+          setState(() {
+            _volumes = found;
+            if (found.isEmpty) _message = 'لا توجد كتب بهذا الاسم';
+          });
           break;
+
         case _Mode.number:
           final v = int.tryParse(q);
           final found = v == null ? null : widget.catalog.byNumber(v);
-          if (found != null) _volumes = [found];
-          else _message = 'لم نعثر على موسوعة بهذا الرقم';
+          if (_searchGeneration != generation) break;
+          if (!mounted) break;
+          setState(() {
+            if (found != null) _volumes = [found];
+            else _message = 'لم نعثر على موسوعة بهذا الرقم';
+          });
           break;
+
         case _Mode.page:
           final page = int.tryParse(q);
           final found = _volumeNumber == null
               ? null
               : widget.catalog.byNumber(_volumeNumber!);
-          if (page == null) {
-            _message = 'أدخل رقم صفحة صحيحاً';
-          } else if (found == null) {
-            _message = 'لم نعثر على موسوعة بهذا الرقم';
-          } else {
-            _volumes = [found];
-            _message = null;
-          }
+          if (_searchGeneration != generation) break;
+          if (!mounted) break;
+          setState(() {
+            if (page == null) {
+              _message = 'أدخل رقم صفحة صحيحاً';
+            } else if (found == null) {
+              _message = 'لم نعثر على موسوعة بهذا الرقم';
+            } else {
+              _volumes = [found];
+              _message = null;
+            }
+          });
           break;
       }
     } catch (_) {
-      _message = 'تعذّر إتمام البحث. حاول مرة أخرى.';
+      if (_searchGeneration != generation) break;
+      if (!mounted) break;
+      setState(() => _message = 'تعذّر إتمام البحث. حاول مرة أخرى.');
     }
     if (mounted) setState(() => _searching = false);
   }
@@ -190,9 +275,11 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _openHit(SearchHit hit) async {
     if (_openingBook) return;
+    final generation = _searchGeneration;
     setState(() => _openingBook = true);
     try {
       final path = await _index!.ensureEpub(hit.epubFile);
+      if (generation != _searchGeneration) return;
       if (!mounted) return;
       await Navigator.push(
         context,
@@ -205,12 +292,13 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
       );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذّر فتح الكتاب: $e')),
-        );
-      }
+      if (generation != _searchGeneration) return;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذّر فتح الكتاب: $e')),
+      );
     } finally {
+      if (generation != _searchGeneration) return;
       if (mounted) setState(() => _openingBook = false);
     }
   }
@@ -237,6 +325,7 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
+  /// بناء محتوى منطقة التحضير (التحميل الأول أو الخطأ).
   Widget _preparingBody() {
     return Center(
       child: Padding(
@@ -253,11 +342,12 @@ class _SearchScreenState extends State<SearchScreen> {
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    DatabaseHelper.downloadError ?? '',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 12),
-                  ),
+                  if (DatabaseHelper.downloadError != null)
+                    Text(
+                      DatabaseHelper.downloadError!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 12),
+                    ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
                     onPressed: _retryPrepare,
@@ -282,7 +372,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'يمكنك استخدام البحث بالأسماء والأرقام الآن',
+                    'البحث بالأسماء والأرقام متاح الآن',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12),
                   ),
@@ -290,6 +380,40 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
       ),
     );
+  }
+
+  /// تمييز الكلمات المطابقة داخل المقتطف باستخدام Background.
+  List<ui.TextSpan> _highlightExcerpt(String excerpt, List<String> terms) {
+    if (terms.isEmpty) return [ui.TextSpan(text: excerpt)];
+    final spans = <ui.TextSpan>[];
+    var remaining = excerpt;
+    while (remaining.isNotEmpty) {
+      int bestPos = remaining.length;
+      String bestTerm = '';
+      for (final term in terms) {
+        final pos = remaining.indexOf(term);
+        if (pos >= 0 && pos < bestPos) {
+          bestPos = pos;
+          bestTerm = term;
+        }
+      }
+      if (bestTerm.isEmpty) {
+        spans.add(ui.TextSpan(text: remaining));
+        break;
+      }
+      if (bestPos > 0) {
+        spans.add(ui.TextSpan(text: remaining.substring(0, bestPos)));
+      }
+      spans.add(ui.TextSpan(
+        text: remaining.substring(bestPos, bestPos + bestTerm.length),
+        style: const TextStyle(
+          backgroundColor: Color(0xFFFFEB3B),
+          fontWeight: FontWeight.bold,
+        ),
+      ));
+      remaining = remaining.substring(bestPos + bestTerm.length);
+    }
+    return spans;
   }
 
   @override
@@ -309,6 +433,7 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
         body: Column(
           children: [
+            // نوع البحث (الأربعة مسميات كما هي)
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
               child: DropdownButtonFormField<_Mode>(
@@ -320,13 +445,13 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
                 items: const [
                   DropdownMenuItem(
-                      value: _Mode.names, child: Text('بحث باسم الكتاب')),
+                      value: _Mode.names, child: Text('بحث بأسماء الكتب')),
                   DropdownMenuItem(
-                      value: _Mode.words, child: Text('بحث عن كلمة داخل الكتب')),
+                      value: _Mode.words, child: Text('بحث بالكلمات')),
                   DropdownMenuItem(
                       value: _Mode.page, child: Text('بحث برقم الصفحة')),
                   DropdownMenuItem(
-                      value: _Mode.number, child: Text('بحث برقم الموسوعة')),
+                      value: _Mode.number, child: Text('بحث برقم الكتاب')),
                 ],
                 onChanged: (v) => setState(() {
                   _mode = v ?? _Mode.words;
@@ -337,26 +462,138 @@ class _SearchScreenState extends State<SearchScreen> {
                 }),
               ),
             ),
-            if (_mode == _Mode.page)
+
+            // ---- إعدادات خاصة بـ «بحث بالكلمات» فقط ----
+            if (_mode == _Mode.words) ...[
+              // مصدر البحث: أوفلاين / أونلاين
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                child: DropdownButtonFormField<int>(
-                  value: _volumeNumber,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'اختر رقم الموسوعة',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: widget.catalog.volumes
-                      .map((v) => DropdownMenuItem(
-                            value: v.number,
-                            child: Text('الموسوعة ${v.number} — ${v.shortTitle}',
-                                overflow: TextOverflow.ellipsis),
-                          ))
-                      .toList(),
-                  onChanged: (v) => setState(() => _volumeNumber = v),
+                child: SegmentedButton<_SearchSource>(
+                  segments: const [
+                    ButtonSegment(
+                      value: _SearchSource.offline,
+                      label: Text('أوفلاين'),
+                      icon: Icon(Icons.cloud_off),
+                    ),
+                    ButtonSegment(
+                      value: _SearchSource.online,
+                      label: Text('أونلاين'),
+                      icon: Icon(Icons.cloud),
+                    ),
+                  ],
+                  selected: {_source},
+                  onSelectionChanged: (set) =>
+                      setState(() => _source = set.first),
                 ),
               ),
+
+              // اختيار المجلدات: جميع / واحد / متعدد
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                child: SegmentedButton<_VolumeSelection>(
+                  segments: const [
+                    ButtonSegment(
+                      value: _VolumeSelection.all,
+                      label: Text('جميع المجلدات'),
+                      icon: Icon(Icons.layers),
+                    ),
+                    ButtonSegment(
+                      value: _VolumeSelection.single,
+                      label: Text('مجلد واحد'),
+                      icon: Icon(Icons.menu_book),
+                    ),
+                    ButtonSegment(
+                      value: _VolumeSelection.multiple,
+                      label: Text('مجلدات محددة'),
+                      icon: Icon(Icons.menu_book_outlined),
+                    ),
+                  ],
+                  selected: {_volumeSelection},
+                  onSelectionChanged: (set) {
+                    setState(() {
+                      _volumeSelection = set.first;
+                      if (_volumeSelection != _VolumeSelection.multiple) {
+                        _multipleSelected.clear();
+                      }
+                    });
+                  },
+                ),
+              ),
+
+              // مجلد واحد
+              if (_volumeSelection == _VolumeSelection.single)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                  child: DropdownButtonFormField<int>(
+                    value: _volumeNumber,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'اختر المجلد',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: widget.catalog.volumes
+                        .map((v) => DropdownMenuItem(
+                              value: v.number,
+                              child: Text('المجلد ${v.number} — ${v.shortTitle}',
+                                  overflow: TextOverflow.ellipsis),
+                            ))
+                        .toList(),
+                    onChanged: (v) => setState(() => _volumeNumber = v),
+                  ),
+                ),
+
+              // مجلدات محددة (تحديد متعدد)
+              if (_volumeSelection == _VolumeSelection.multiple)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: widget.catalog.volumes.map((v) {
+                      final selected = _multipleSelected.contains(v.number);
+                      return FilterChip(
+                        label: Text('${v.number}'),
+                        selected: selected,
+                        onSelected: (on) {
+                          setState(() {
+                            if (on) _multipleSelected.add(v.number);
+                            else _multipleSelected.remove(v.number);
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ),
+
+              // نوع البحث: كلمة / كلمات / عبارة
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                child: SegmentedButton<_SearchType>(
+                  segments: const [
+                    ButtonSegment(
+                      value: _SearchType.word,
+                      label: Text('كلمة واحدة'),
+                      icon: Icon(Icons.text_fields),
+                    ),
+                    ButtonSegment(
+                      value: _SearchType.words,
+                      label: Text('عدة كلمات'),
+                      icon: Icon(Icons.list),
+                    ),
+                    ButtonSegment(
+                      value: _SearchType.phrase,
+                      label: Text('عبارة كاملة'),
+                      icon: Icon(Icons.format_quote),
+                    ),
+                  ],
+                  selected: {_searchType},
+                  onSelectionChanged: (set) =>
+                      setState(() => _searchType = set.first),
+                ),
+              ),
+            ],
+
+            // حقل الإدخال
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
               child: TextField(
@@ -388,6 +625,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
               ),
             ),
+
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
               child: SizedBox(
@@ -400,6 +638,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
             if (_searching || _openingBook) const LinearProgressIndicator(),
+
             Expanded(
               child: _preparing && _mode == _Mode.words
                   ? _preparingBody()
@@ -411,12 +650,26 @@ class _SearchScreenState extends State<SearchScreen> {
                           itemBuilder: (_, i) {
                             final h = _hits[i];
                             return ListTile(
-                              title: Text(h.title,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold)),
-                              subtitle: Text(h.excerpt,
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis),
+                              title: Text(
+                                h.title,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold),
+                              ),
+                              subtitle: RichText(
+                                text: TextSpan(
+                                  style: DefaultTextStyle.of(context)
+                                      .style
+                                      .copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant),
+                                  children: _highlightExcerpt(
+                                    h.excerpt,
+                                    h.matchedTerms),
+                                ),
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                               trailing: Text('ص ${h.pageNumber}'),
                               onTap:
                                   _openingBook ? null : () => _openHit(h),
@@ -434,7 +687,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                   leading: const Icon(Icons.menu_book),
                                   title: Text(v.title),
                                   subtitle:
-                                      Text('رقم الموسوعة: ${v.number}'),
+                                      Text('رقم المجلد: ${v.number}'),
                                   trailing: const Icon(
                                       Icons.arrow_forward_ios, size: 16),
                                   onTap: () => _openVolume(v),

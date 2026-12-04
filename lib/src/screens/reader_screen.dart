@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:pdfx/pdfx.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/volume.dart';
 import '../services/library_service.dart';
@@ -72,8 +74,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
       setState(() => _message = 'الملف غير موجود على الجهاز.');
       return;
     }
+    final prefs = await SharedPreferences.getInstance();
+    final savedPage = prefs.getInt('reader_last_page_${widget.volume.number}') ?? widget.initialPage;
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => _PdfReaderScreen(file: file, title: widget.volume.title, initialPage: widget.initialPage),
+      builder: (_) => _PdfReaderScreen(
+        file: file,
+        title: widget.volume.title,
+        volumeNumber: widget.volume.number,
+        initialPage: savedPage,
+      ),
     ));
   }
 
@@ -196,10 +205,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
 /// قارئ PDF مدمج داخل التطبيق، مع تقليب الصفحات والتكبير باللمس.
 class _PdfReaderScreen extends StatefulWidget {
-  const _PdfReaderScreen({required this.file, required this.title, this.initialPage = 1});
+  const _PdfReaderScreen({required this.file, required this.title, required this.volumeNumber, this.initialPage = 1});
 
   final File file;
   final String title;
+  final int volumeNumber;
   final int initialPage;
 
   @override
@@ -213,7 +223,95 @@ class _PdfReaderScreenState extends State<_PdfReaderScreen> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    _controller.pageListenable.addListener(_saveReadingPosition);
+  }
+
+  Future<void> _saveReadingPosition() async {
+    final page = _controller.pageListenable.value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('reader_last_page_$volumeNumber', page);
+  }
+
+  Future<List<int>> _loadBookmarks() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('reader_bookmarks_$volumeNumber') ?? '[]';
+    try {
+      return (jsonDecode(raw) as List).whereType<num>().map((v) => v.toInt()).toSet().toList()..sort();
+    } catch (_) {
+      return <int>[];
+    }
+  }
+
+  Future<void> _addBookmark() async {
+    final page = _controller.pageListenable.value;
+    final prefs = await SharedPreferences.getInstance();
+    final bookmarks = await _loadBookmarks();
+    if (!bookmarks.contains(page)) bookmarks.add(page);
+    bookmarks.sort();
+    await prefs.setString('reader_bookmarks_$volumeNumber', jsonEncode(bookmarks));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم حفظ الصفحة $page في العلامات المرجعية')));
+  }
+
+  Future<void> _showBookmarks() async {
+    final bookmarks = await _loadBookmarks();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('العلامات المرجعية', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 10),
+                if (bookmarks.isEmpty)
+                  const Padding(padding: EdgeInsets.all(20), child: Text('لا توجد علامات مرجعية لهذا المجلد بعد'))
+                else
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: bookmarks.length,
+                      itemBuilder: (_, index) {
+                        final page = bookmarks[index];
+                        return ListTile(
+                          leading: const Icon(Icons.bookmark_outline),
+                          title: Text('الصفحة $page'),
+                          onTap: () {
+                            Navigator.pop(sheetContext);
+                            _controller.jumpToPage(page);
+                          },
+                          trailing: IconButton(
+                            tooltip: 'حذف العلامة',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () async {
+                              bookmarks.remove(page);
+                              final prefs = await SharedPreferences.getInstance();
+                              await prefs.setString('reader_bookmarks_$volumeNumber', jsonEncode(bookmarks));
+                              if (sheetContext.mounted) Navigator.pop(sheetContext);
+                              if (mounted) _showBookmarks();
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
   void dispose() {
+    _controller.pageListenable.removeListener(_saveReadingPosition);
     _controller.dispose();
     super.dispose();
   }
@@ -310,6 +408,10 @@ class _PdfReaderScreenState extends State<_PdfReaderScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          actions: [
+            IconButton(tooltip: 'إضافة علامة مرجعية', onPressed: _addBookmark, icon: const Icon(Icons.bookmark_add_outlined)),
+            IconButton(tooltip: 'العلامات المرجعية', onPressed: _showBookmarks, icon: const Icon(Icons.bookmarks_outlined)),
+          ],
         ),
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: PdfViewPinch(

@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../models/volume.dart';
 import '../services/catalog_service.dart';
 import '../services/library_service.dart';
 import 'reader_screen.dart';

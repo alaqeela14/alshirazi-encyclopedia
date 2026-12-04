@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter/material.dart';
 import '../models/volume.dart';
@@ -28,12 +31,112 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _loading = true, _searching = false, _openingBook = false;
   String? _message;
   Timer? _debounce;
+  List<String> _history = [];
+
+  static const _historyKey = 'search_history_v1';
 
   @override
   void initState() {
     super.initState();
     _volumeNumber = widget.catalog.volumes.isEmpty ? null : widget.catalog.volumes.first.number;
+    _loadHistory();
     _open();
+  }
+
+  Future<void> _loadHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_historyKey);
+    if (raw == null) return;
+    try {
+      final values = (jsonDecode(raw) as List).whereType<String>().toList();
+      if (mounted) setState(() => _history = values);
+    } catch (_) {
+      if (mounted) setState(() => _history = []);
+    }
+  }
+
+  Future<void> _recordSearch(String query) async {
+    final value = query.trim();
+    if (value.isEmpty) return;
+    _history.remove(value);
+    _history.insert(0, value);
+    if (_history.length > 50) _history = _history.take(50).toList();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_historyKey, jsonEncode(_history));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _showHistory() async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(sheetContext).size.height * 0.65,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Row(
+                      children: [
+                        const Expanded(child: Text('سجل عمليات البحث', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+                        if (_history.isNotEmpty)
+                          TextButton.icon(
+                            onPressed: () async {
+                              _history.clear();
+                              final prefs = await SharedPreferences.getInstance();
+                              await prefs.remove(_historyKey);
+                              setSheetState(() {});
+                              if (mounted) setState(() {});
+                            },
+                            icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                            label: const Text('مسح الكل'),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: _history.isEmpty
+                        ? const Center(child: Text('لا توجد عمليات بحث سابقة'))
+                        : ListView.separated(
+                            itemCount: _history.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1),
+                            itemBuilder: (_, index) {
+                              final item = _history[index];
+                              return ListTile(
+                                leading: const Icon(Icons.history),
+                                title: Text(item, maxLines: 2, overflow: TextOverflow.ellipsis),
+                                onTap: () => Navigator.pop(sheetContext, item),
+                                trailing: IconButton(
+                                  tooltip: 'حذف من السجل',
+                                  icon: const Icon(Icons.close, size: 19),
+                                  onPressed: () async {
+                                    _history.removeAt(index);
+                                    final prefs = await SharedPreferences.getInstance();
+                                    await prefs.setString(_historyKey, jsonEncode(_history));
+                                    setSheetState(() {});
+                                    if (mounted) setState(() {});
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (selected != null && mounted) {
+      _query.text = selected;
+      await _search();
+    }
   }
 
   Future<void> _open() async {
@@ -61,10 +164,11 @@ class _SearchScreenState extends State<SearchScreen> {
     _Mode.number => 'أدخل رقم الموسوعة',
   };
 
-  Future<void> _search({bool unfocus = true}) async {
+  Future<void> _search({bool unfocus = true, bool recordHistory = true}) async {
     if (unfocus) FocusScope.of(context).unfocus();
     final q = _query.text.trim();
     if (q.isEmpty) { setState(() => _message = 'أدخل عبارة البحث أولاً'); return; }
+    if (recordHistory) await _recordSearch(q);
     setState(() { _searching = true; _message = null; _hits = []; _volumes = []; });
     try {
       switch (_mode) {
@@ -104,7 +208,7 @@ class _SearchScreenState extends State<SearchScreen> {
       return;
     }
     _debounce = Timer(const Duration(milliseconds: 250), () {
-      if (mounted) _search(unfocus: false);
+      if (mounted) _search(unfocus: false, recordHistory: false);
     });
     setState(() {});
   }
@@ -142,7 +246,10 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
-      appBar: AppBar(title: const Text('البحث في الموسوعة')),
+      appBar: AppBar(
+        title: const Text('البحث في الموسوعة'),
+        actions: [IconButton(tooltip: 'سجل البحث', onPressed: _showHistory, icon: const Icon(Icons.history))],
+      ),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),

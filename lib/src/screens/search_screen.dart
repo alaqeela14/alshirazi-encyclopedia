@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:flutter/material.dart';
 import '../models/volume.dart';
 import '../services/catalog_service.dart';
 import '../services/library_service.dart';
+import '../services/database_helper.dart';
 import '../services/search_index_service.dart';
 import 'epub_reader_screen.dart' as epub;
 import 'reader_screen.dart' as pdf;
@@ -17,6 +18,7 @@ class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key, required this.catalog, required this.library});
   final CatalogService catalog;
   final LibraryService library;
+
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
@@ -28,9 +30,15 @@ class _SearchScreenState extends State<SearchScreen> {
   int? _volumeNumber;
   List<SearchHit> _hits = [];
   List<Volume> _volumes = [];
-  bool _loading = true, _searching = false, _openingBook = false;
+  bool _searching = false, _openingBook = false;
+
+  /// True until the offline database is ready (bundled or downloaded).
+  bool _preparing = true;
+  bool _preparingError = false;
+  double _downloadProgress = 0.0;
+
   String? _message;
-  int _searchGeneration = 0;
+  Timer? _debounce;
   List<String> _history = [];
 
   static const _historyKey = 'search_history_v1';
@@ -38,218 +46,146 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void initState() {
     super.initState();
-    _volumeNumber = widget.catalog.volumes.isEmpty ? null : widget.catalog.volumes.first.number;
+    _volumeNumber =
+        widget.catalog.volumes.isEmpty ? null : widget.catalog.volumes.first.number;
     _loadHistory();
-    _open();
+    _prepare();
   }
 
   Future<void> _loadHistory() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_historyKey);
-    if (raw == null) return;
+    if (!mounted || raw == null) return;
     try {
-      final values = (jsonDecode(raw) as List).whereType<String>().toList();
-      if (mounted) setState(() => _history = values);
-    } catch (_) {
-      if (mounted) setState(() => _history = []);
-    }
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      setState(() => _history = decoded.cast<String>());
+    } catch (_) {}
   }
 
-  Future<void> _recordSearch(String query) async {
-    final value = query.trim();
-    if (value.isEmpty) return;
-    _history.remove(value);
-    _history.insert(0, value);
-    if (_history.length > 50) _history = _history.take(50).toList();
+  Future<void> _recordSearch(String q) async {
+    _history.remove(q);
+    _history.insert(0, q);
+    if (_history.length > 50) _history = _history.sublist(0, 50);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_historyKey, jsonEncode(_history));
-    if (mounted) setState(() {});
   }
 
-  Future<void> _showHistory() async {
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheetState) => Directionality(
-          textDirection: TextDirection.rtl,
-          child: SafeArea(
-            child: SizedBox(
-              height: MediaQuery.of(sheetContext).size.height * 0.65,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    child: Row(
-                      children: [
-                        const Expanded(child: Text('سجل عمليات البحث', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-                        if (_history.isNotEmpty)
-                          TextButton.icon(
-                            onPressed: () async {
-                              _history.clear();
-                              final prefs = await SharedPreferences.getInstance();
-                              await prefs.remove(_historyKey);
-                              setSheetState(() {});
-                              if (mounted) setState(() {});
-                            },
-                            icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                            label: const Text('مسح الكل'),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  Expanded(
-                    child: _history.isEmpty
-                        ? const Center(child: Text('لا توجد عمليات بحث سابقة'))
-                        : ListView.separated(
-                            itemCount: _history.length,
-                            separatorBuilder: (_, __) => const Divider(height: 1),
-                            itemBuilder: (_, index) {
-                              final item = _history[index];
-                              return ListTile(
-                                leading: const Icon(Icons.history),
-                                title: Text(item, maxLines: 2, overflow: TextOverflow.ellipsis),
-                                onTap: () => Navigator.pop(sheetContext, item),
-                                trailing: IconButton(
-                                  tooltip: 'حذف من السجل',
-                                  icon: const Icon(Icons.close, size: 19),
-                                  onPressed: () async {
-                                    _history.removeAt(index);
-                                    final prefs = await SharedPreferences.getInstance();
-                                    await prefs.setString(_historyKey, jsonEncode(_history));
-                                    setSheetState(() {});
-                                    if (mounted) setState(() {});
-                                  },
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    if (selected != null && mounted) {
-      _query.text = selected;
-      await _search();
-    }
-  }
+  /// Opens the database if available; otherwise downloads it in the
+  /// background while leaving the UI fully interactive.
+  Future<void> _prepare() async {
+    if (!mounted) setState(() { _preparing = true; _preparingError = false; });
 
-  Future<void> _open() async {
-    if (mounted) setState(() { _loading = true; _message = null; });
+    // Fast path: already bundled or previously downloaded.
     try {
       final opened = await SearchIndexService.openOffline();
-      if (!mounted) {
-        await opened.close();
-        return;
+      if (!mounted) { await opened.close(); return; }
+      if (mounted) {
+        setState(() { _index = opened; _preparing = false; });
       }
-      final previous = _index;
-      _index = opened;
-      await previous?.close();
+      return;
     } catch (_) {
-      _message = 'تعذّر تجهيز البحث دون اتصال. يرجى إعادة فتح صفحة البحث.';
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      // Not available yet: fall through to the download path.
     }
+
+    final ok = await DatabaseHelper.ensureDownloaded();
+    if (!mounted) return;
+
+    if (ok) {
+      try {
+        final opened = await SearchIndexService.openOffline();
+        if (!mounted) { await opened.close(); return; }
+        if (mounted) {
+          setState(() { _index = opened; _preparing = false; _preparingError = false; });
+        }
+      } catch (_) {
+        if (mounted) setState(() { _preparing = false; _preparingError = true; });
+      }
+    } else if (mounted) {
+      setState(() { _preparing = false; _preparingError = true; });
+    }
+  }
+
+  /// Retries preparation after a failure, without leaving the screen.
+  Future<void> _retryPrepare() async {
+    await DatabaseHelper.close();
+    setState(() { _index = null; _preparingError = false; });
+    await _prepare();
   }
 
   String get _hint => switch (_mode) {
-    _Mode.names => 'اكتب اسم الكتاب أو عنوانه',
-    _Mode.words => 'اكتب الكلمة المراد البحث عنها',
-    _Mode.page => 'أدخل رقم الصفحة',
-    _Mode.number => 'أدخل رقم الموسوعة',
-  };
+        _Mode.names => 'اكتب اسم الكتاب أو عنوانه',
+        _Mode.words => 'اكتب الكلمة المراد البحث عنها',
+        _Mode.page => 'أدخل رقم الصفحة',
+        _Mode.number => 'أدخل رقم الموسوعة',
+      };
+
+  bool get _canSearch =>
+      !_searching && (_mode == _Mode.words ? _index != null : true);
 
   Future<void> _search({bool unfocus = true, bool recordHistory = true}) async {
     if (unfocus) FocusScope.of(context).unfocus();
     final q = _query.text.trim();
-    final generation = ++_searchGeneration;
     if (q.isEmpty) {
-      if (mounted) setState(() {
-        _searching = false;
-        _hits = [];
-        _volumes = [];
-        _message = 'أدخل عبارة البحث أولاً';
-      });
+      setState(() => _message = 'أدخل عبارة البحث أولاً');
       return;
     }
     if (recordHistory) await _recordSearch(q);
-    if (!mounted || generation != _searchGeneration) return;
-    setState(() {
-      _searching = true;
-      _message = null;
-      _hits = [];
-      _volumes = [];
-    });
-
-    List<SearchHit> hits = [];
-    List<Volume> volumes = [];
-    String? message;
+    setState(() { _searching = true; _message = null; _hits = []; _volumes = []; });
     try {
       switch (_mode) {
         case _Mode.words:
           if (_index == null) {
-            message = 'تعذّر تجهيز البحث دون اتصال. يرجى إعادة فتح صفحة البحث.';
-          } else {
-            hits = await _index!.search(q);
-            if (hits.isEmpty) message = 'لا توجد كلمة مطابقة في الموسوعة';
+            _message = _preparing
+                ? 'جارٍ تجهيز البحث، انتظر لحظات…'
+                : 'تعذّر تجهيز البحث. اضغط إعادة المحاولة.';
+            break;
           }
+          _hits = await _index!.search(q);
+          if (_hits.isEmpty) _message = 'لا توجد كلمة مطابقة في الموسوعة';
           break;
         case _Mode.names:
-          volumes = widget.catalog.search(q);
-          if (volumes.isEmpty) message = 'لا توجد كتب بهذا الاسم';
+          _volumes = widget.catalog.search(q);
+          if (_volumes.isEmpty) _message = 'لا توجد كتب بهذا الاسم';
           break;
         case _Mode.number:
           final v = int.tryParse(q);
           final found = v == null ? null : widget.catalog.byNumber(v);
-          if (found != null) volumes = [found];
-          else message = 'لم نعثر على موسوعة بهذا الرقم';
+          if (found != null) _volumes = [found];
+          else _message = 'لم نعثر على موسوعة بهذا الرقم';
           break;
         case _Mode.page:
           final page = int.tryParse(q);
-          final found = _volumeNumber == null ? null : widget.catalog.byNumber(_volumeNumber!);
-          if (page == null || page < 1) message = 'أدخل رقم صفحة صحيحاً';
-          else if (found == null) message = 'اختر رقم الموسوعة أولاً';
-          else {
-            volumes = [found];
-            message = 'اضغط على الكتاب لفتحه، ثم انتقل إلى الصفحة المطلوبة ($page)';
+          final found = _volumeNumber == null
+              ? null
+              : widget.catalog.byNumber(_volumeNumber!);
+          if (page == null) {
+            _message = 'أدخل رقم صفحة صحيحاً';
+          } else if (found == null) {
+            _message = 'لم نعثر على موسوعة بهذا الرقم';
+          } else {
+            _volumes = [found];
+            _message = null;
           }
           break;
       }
     } catch (_) {
-      message = 'تعذّر إتمام البحث. حاول مرة أخرى.';
+      _message = 'تعذّر إتمام البحث. حاول مرة أخرى.';
     }
-    if (!mounted || generation != _searchGeneration) return;
-    setState(() {
-      _hits = hits;
-      _volumes = volumes;
-      _message = message;
-      _searching = false;
-    });
+    if (mounted) setState(() => _searching = false);
   }
 
   void _onQueryChanged(String value) {
-    // Run the indexed query immediately on each text change; a generation
-    // counter prevents an older, slower query replacing newer results.
-    if (value.trim().isEmpty) {
-      _searchGeneration++;
-      setState(() {
-        _searching = false;
-        _hits = [];
-        _volumes = [];
-        _message = null;
-      });
-      return;
-    }
-    if (_loading) {
+    _debounce?.cancel();
+    _hits = [];
+    _message = null;
+    if (_mode != _Mode.words || value.trim().isEmpty) {
       setState(() {});
       return;
     }
-    _search(unfocus: false, recordHistory: false);
+    _debounce = Timer(const Duration(milliseconds: 200), () {
+      if (mounted) _search(unfocus: false, recordHistory: false);
+    });
+    setState(() {});
   }
 
   Future<void> _openHit(SearchHit hit) async {
@@ -258,11 +194,16 @@ class _SearchScreenState extends State<SearchScreen> {
     try {
       final path = await _index!.ensureEpub(hit.epubFile);
       if (!mounted) return;
-      await Navigator.push(context, MaterialPageRoute(
-        builder: (_) => epub.ReaderScreen(
-          title: hit.title, epubPath: path, pageNumber: hit.pageNumber,
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => epub.ReaderScreen(
+            title: hit.title,
+            epubPath: path,
+            pageNumber: hit.pageNumber,
+          ),
         ),
-      ));
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -275,84 +216,302 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _openVolume(Volume v) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => pdf.ReaderScreen(volume: v, library: widget.library, initialPage: _mode == _Mode.page ? (int.tryParse(_query.text.trim()) ?? 1) : 1)));
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => pdf.ReaderScreen(
+          volume: v,
+          library: widget.library,
+          initialPage:
+              _mode == _Mode.page ? (int.tryParse(_query.text.trim()) ?? 1) : 1,
+        ),
+      ),
+    );
   }
 
   @override
-  void dispose() { _searchGeneration++; _query.dispose(); _index?.close(); super.dispose(); }
+  void dispose() {
+    _debounce?.cancel();
+    _query.dispose();
+    _index?.close();
+    super.dispose();
+  }
+
+  Widget _preparingBody() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: _preparingError
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.cloud_off, size: 44),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'تعذّر تجهيز البحث دون اتصال.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    DatabaseHelper.downloadError ?? '',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: _retryPrepare,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('إعادة المحاولة'),
+                  ),
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'جارٍ تحميل فهرس البحث الشامل لأول مرة…',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${(_downloadProgress * 100).round()}%',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'يمكنك استخدام البحث بالأسماء والأرقام الآن',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
-    child: Scaffold(
-      appBar: AppBar(
-        title: const Text('البحث في الموسوعة'),
-        actions: [IconButton(tooltip: 'سجل البحث', onPressed: _showHistory, icon: const Icon(Icons.history))],
-      ),
-      body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-          child: DropdownButtonFormField<_Mode>(
-            value: _mode,
-            decoration: const InputDecoration(labelText: 'نوع البحث', prefixIcon: Icon(Icons.tune), border: OutlineInputBorder()),
-            items: const [
-              DropdownMenuItem(value: _Mode.names, child: Text('بحث بأسماء الكتب')),
-              DropdownMenuItem(value: _Mode.words, child: Text('بحث بالكلمة داخل الكتب')),
-              DropdownMenuItem(value: _Mode.page, child: Text('بحث برقم الصفحة')),
-              DropdownMenuItem(value: _Mode.number, child: Text('بحث برقم الموسوعة')),
-            ],
-            onChanged: (v) => setState(() { _mode = v ?? _Mode.words; _query.clear(); _hits = []; _volumes = []; _message = null; }),
-          ),
-        ),
-        if (_mode == _Mode.page)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-            child: DropdownButtonFormField<int>(
-              value: _volumeNumber, isExpanded: true,
-              decoration: const InputDecoration(labelText: 'اختر رقم الموسوعة', border: OutlineInputBorder()),
-              items: widget.catalog.volumes.map((v) => DropdownMenuItem(value: v.number, child: Text('الموسوعة ${v.number} — ${v.shortTitle}', overflow: TextOverflow.ellipsis))).toList(),
-              onChanged: (v) => setState(() => _volumeNumber = v),
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('البحث في الموسوعة'),
+          actions: [
+            IconButton(
+              tooltip: 'سجل البحث',
+              onPressed: _showHistory,
+              icon: const Icon(Icons.history),
             ),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-          child: TextField(
-            controller: _query, autofocus: true,
-            keyboardType: (_mode == _Mode.page || _mode == _Mode.number) ? TextInputType.number : TextInputType.text,
-            textInputAction: TextInputAction.search,
-            onChanged: _onQueryChanged,
-            onSubmitted: (_) => _search(),
-            decoration: InputDecoration(hintText: _hint, prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(icon: const Icon(Icons.clear), onPressed: () { _searchGeneration++; _query.clear(); setState(() { _searching = false; _hits = []; _volumes = []; _message = null; }); }),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))),
+          ],
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+              child: DropdownButtonFormField<_Mode>(
+                value: _mode,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'نوع البحث',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                      value: _Mode.names, child: Text('بحث باسم الكتاب')),
+                  DropdownMenuItem(
+                      value: _Mode.words, child: Text('بحث عن كلمة داخل الكتب')),
+                  DropdownMenuItem(
+                      value: _Mode.page, child: Text('بحث برقم الصفحة')),
+                  DropdownMenuItem(
+                      value: _Mode.number, child: Text('بحث برقم الموسوعة')),
+                ],
+                onChanged: (v) => setState(() {
+                  _mode = v ?? _Mode.words;
+                  _query.clear();
+                  _hits = [];
+                  _volumes = [];
+                  _message = null;
+                }),
+              ),
+            ),
+            if (_mode == _Mode.page)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                child: DropdownButtonFormField<int>(
+                  value: _volumeNumber,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'اختر رقم الموسوعة',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: widget.catalog.volumes
+                      .map((v) => DropdownMenuItem(
+                            value: v.number,
+                            child: Text('الموسوعة ${v.number} — ${v.shortTitle}',
+                                overflow: TextOverflow.ellipsis),
+                          ))
+                      .toList(),
+                  onChanged: (v) => setState(() => _volumeNumber = v),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: TextField(
+                controller: _query,
+                autofocus: true,
+                keyboardType: (_mode == _Mode.page || _mode == _Mode.number)
+                    ? TextInputType.number
+                    : TextInputType.text,
+                textInputAction: TextInputAction.search,
+                onChanged: _onQueryChanged,
+                onSubmitted: (_) => _search(),
+                decoration: InputDecoration(
+                  hintText: _hint,
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: () {
+                      _debounce?.cancel();
+                      _query.clear();
+                      setState(() {
+                        _hits = [];
+                        _volumes = [];
+                        _message = null;
+                      });
+                    },
+                  ),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16)),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _canSearch ? _search : null,
+                  icon: const Icon(Icons.search),
+                  label: const Text('بحث'),
+                ),
+              ),
+            ),
+            if (_searching || _openingBook) const LinearProgressIndicator(),
+            Expanded(
+              child: _preparing && _mode == _Mode.words
+                  ? _preparingBody()
+                  : _hits.isNotEmpty
+                      ? ListView.separated(
+                          itemCount: _hits.length,
+                          separatorBuilder: (_, __) =>
+                              const Divider(height: 1),
+                          itemBuilder: (_, i) {
+                            final h = _hits[i];
+                            return ListTile(
+                              title: Text(h.title,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold)),
+                              subtitle: Text(h.excerpt,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis),
+                              trailing: Text('ص ${h.pageNumber}'),
+                              onTap:
+                                  _openingBook ? null : () => _openHit(h),
+                            );
+                          },
+                        )
+                      : _volumes.isNotEmpty
+                          ? ListView.separated(
+                              itemCount: _volumes.length,
+                              separatorBuilder: (_, __) =>
+                                  const Divider(height: 1),
+                              itemBuilder: (_, i) {
+                                final v = _volumes[i];
+                                return ListTile(
+                                  leading: const Icon(Icons.menu_book),
+                                  title: Text(v.title),
+                                  subtitle:
+                                      Text('رقم الموسوعة: ${v.number}'),
+                                  trailing: const Icon(
+                                      Icons.arrow_forward_ios, size: 16),
+                                  onTap: () => _openVolume(v),
+                                );
+                              },
+                            )
+                          : Center(
+                              child: Text(_message ??
+                                  'اختر نوع البحث واكتب ما تريد البحث عنه')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showHistory() async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(14),
+                child: Text('سجل البحث',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              ),
+              const Divider(height: 1),
+              Flexible(
+                child: _history.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text('لا توجد عمليات بحث سابقة'),
+                      )
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: _history.length,
+                        separatorBuilder: (_, __) =>
+                            const Divider(height: 1),
+                        itemBuilder: (_, index) {
+                          final item = _history[index];
+                          return ListTile(
+                            leading: const Icon(Icons.history),
+                            title: Text(item,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis),
+                            onTap: () => Navigator.pop(sheetContext, item),
+                            trailing: IconButton(
+                              tooltip: 'حذف من السجل',
+                              icon: const Icon(Icons.close, size: 19),
+                              onPressed: () async {
+                                _history.removeAt(index);
+                                final prefs =
+                                    await SharedPreferences.getInstance();
+                                await prefs.setString(
+                                    _historyKey, jsonEncode(_history));
+                                Navigator.pop(sheetContext);
+                                if (mounted) setState(() {});
+                                await _showHistory();
+                              },
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-          child: SizedBox(width: double.infinity, child: FilledButton.icon(
-            onPressed: _loading || _searching || (_mode == _Mode.words && _index == null) ? null : _search,
-            icon: const Icon(Icons.search), label: const Text('بحث'))),
-        ),
-        if (_searching || _openingBook) const LinearProgressIndicator(),
-        if (_loading && _mode == _Mode.words)
-          const Expanded(child: Center(child: CircularProgressIndicator()))
-        else
-          Expanded(child: _hits.isNotEmpty
-            ? ListView.separated(
-                itemCount: _hits.length, separatorBuilder: (_, __) => const Divider(height: 1),
-                itemBuilder: (_, i) { final h = _hits[i]; return ListTile(
-                  title: Text(h.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(h.excerpt, maxLines: 3, overflow: TextOverflow.ellipsis),
-                  trailing: Text('ص ${h.pageNumber}'), onTap: _openingBook ? null : () => _openHit(h)); })
-            : _volumes.isNotEmpty
-              ? ListView.separated(
-                  itemCount: _volumes.length, separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (_, i) { final v = _volumes[i]; return ListTile(
-                    leading: const Icon(Icons.menu_book), title: Text(v.title),
-                    subtitle: Text('رقم الموسوعة: ${v.number}'), trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                    onTap: () => _openVolume(v)); })
-              : Center(child: Text(_message ?? 'اختر نوع البحث واكتب ما تريد البحث عنه'))),
-      ]),
-    ),
-  );
+      ),
+    );
+    if (selected != null && mounted) {
+      _query.text = selected;
+      await _search();
+    }
+  }
 }

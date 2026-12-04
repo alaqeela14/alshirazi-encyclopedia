@@ -14,11 +14,13 @@ class ReaderScreen extends StatefulWidget {
     required this.volume,
     required this.library,
     this.initialPage = 1,
+    this.forceInitialPage = false,
   });
 
   final Volume volume;
   final LibraryService library;
   final int initialPage;
+  final bool forceInitialPage;
 
   @override
   State<ReaderScreen> createState() => _ReaderScreenState();
@@ -75,7 +77,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
       return;
     }
     final prefs = await SharedPreferences.getInstance();
-    final savedPage = prefs.getInt('reader_last_page_${widget.volume.number}') ?? widget.initialPage;
+    final savedPage = widget.forceInitialPage
+        ? widget.initialPage
+        : (prefs.getInt('reader_last_page_${widget.volume.number}') ?? widget.initialPage);
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => _PdfReaderScreen(
         file: file,

@@ -8,7 +8,7 @@ import 'services/library_service.dart';
 import 'screens/reader_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/search_screen.dart';
-import 'screens/personal_notes_screen.dart';
+import 'screens/personal_notes_screen.dart'; // Offline personal notes entry point
 
 const _green = Color(0xFF174B3A);
 const _cream = Color(0xFFF8F9F7);

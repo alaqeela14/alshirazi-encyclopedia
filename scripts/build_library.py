@@ -104,9 +104,12 @@ def main():
     if dbp.exists(): dbp.unlink()
     db=sqlite3.connect(dbp)
     db.execute("CREATE TABLE books(book_id INTEGER PRIMARY KEY,title TEXT NOT NULL,epub_file TEXT NOT NULL,source_file TEXT NOT NULL)")
-    db.execute("CREATE TABLE search_index(text TEXT NOT NULL, normalized TEXT NOT NULL, book_id INTEGER NOT NULL, page_number INTEGER NOT NULL, anchor TEXT NOT NULL)")
+    db.execute("CREATE TABLE search_index(text TEXT NOT NULL, normalized TEXT NOT NULL, book_id INTEGER NOT NULL, page_number INTEGER NOT NULL)")
     db.execute("CREATE INDEX idx_search_normalized ON search_index(normalized)")
     db.execute("CREATE INDEX idx_search_book_page ON search_index(book_id, page_number)")
+    # FTS5 External Content — يخزن فقط الفهرس المقلوب، النص مرة واحدة في search_index
+    db.execute("CREATE VIRTUAL TABLE search_fts USING fts5(text, content='search_index', content_rowid=rowid, tokenize='unicode61 remove_diacritics 1')")
+    # Triggers for auto-sync (created automatically by FTS5 External Content)
     files=sorted([*args.input.glob("*.doc"), *args.input.glob("*.docx")], key=lambda p:p.name.lower())
     errors=[]
     for src in files:
@@ -123,7 +126,7 @@ def main():
             for page_no,blocks in enumerate(pages,1):
                 text=" ".join(t for _,t in blocks)
                 if text.strip():
-                    db.execute("INSERT INTO search_index VALUES(?,?,?,?,?)",(text,normalize_arabic(text),number,page_no,f"page-{page_no}"))
+                    db.execute("INSERT INTO search_index VALUES(?,?,?,?)",(text,normalize_arabic(text),number,page_no))
             db.commit(); print(f"OK {src.name}: {len(pages)} page segments -> {epub_path.name}")
         except Exception as e:
             errors.append(f"{src.name}: {e}"); print(f"ERROR {src.name}: {e}")

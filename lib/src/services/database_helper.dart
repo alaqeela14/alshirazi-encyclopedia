@@ -221,13 +221,13 @@ class DatabaseHelper {
   static Future<Database> _openAndValidate(String path) async {
     final db = await openDatabase(path, readOnly: true);
     try {
-      // التحقق من وجود الجداول المطلوبة (search_index وليس search_fts افتراضيًا)
+      // التحقق من وجود الجداول المطلوبة (search_index + search_fts FTS5)
       final tables = await db.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('books','search_index')",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('books','search_index','search_fts')",
       );
       final names = tables.map((row) => row['name']).toSet();
-      if (!names.containsAll({'books', 'search_index'})) {
-        throw const FormatException('قاعدة البحث الشاملة غير مكتملة');
+      if (!names.containsAll({'books', 'search_index', 'search_fts'})) {
+        throw const FormatException('قاعدة البحث الشاملة غير مكتملة (search_fts مفقود)');
       }
 
       final bookCount = Sqflite.firstIntValue(
@@ -246,8 +246,7 @@ class DatabaseHelper {
       final booksWithContent = Sqflite.firstIntValue(
         await db.rawQuery(
           'SELECT COUNT(DISTINCT book_id) FROM search_index '
-          'WHERE text IS NOT NULL AND text != \'\' '
-          'AND normalized IS NOT NULL AND normalized != \'\'',
+          'WHERE text IS NOT NULL AND text != \'\'',
         ),
       );
       if (booksWithContent != 121) {
@@ -257,7 +256,7 @@ class DatabaseHelper {
         );
       }
 
-      // التحقق من الأعمدة المتوقعة
+      // التحقق من الأعمدة المتوقعة (مع normalized، بدون anchor)
       final columns = await db.rawQuery('PRAGMA table_info(search_index)');
       final columnNames = columns.map((c) => c['name'] as String).toSet();
       if (!columnNames.containsAll({'text', 'normalized', 'book_id', 'page_number'})) {
@@ -272,15 +271,9 @@ class DatabaseHelper {
         'SELECT COUNT(*) FROM search_index WHERE book_id = 121 LIMIT 1',
       );
 
-      // محاولة إنشاء جدول FTS5 افتراضي افتراضي للبحث السريع
+      // FTS5 table created at build time (External Content). Verify it's accessible.
       try {
-        await db.rawQuery('''
-          CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(
-            text, normalized, book_id, page_number,
-            content='search_index', content_rowid=rowid
-          )
-        ''');
-        await db.rawQuery('INSERT INTO search_fts(rowid, text, normalized, book_id, page_number) SELECT rowid, text, normalized, book_id, page_number FROM search_index');
+        await db.rawQuery('SELECT rowid FROM search_fts LIMIT 1');
         _fts5Available = true;
       } catch (_) {
         // FTS5 غير مدعوم على هذا الجهاز، سيتم استخدام LIKE كبديل

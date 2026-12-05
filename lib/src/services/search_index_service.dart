@@ -105,7 +105,8 @@ class SearchIndexService {
 
 
     if (useFts5) {
-      // استخدام FTS5 للبحث السريع
+      // استخدام FTS5 للبحث السريع (External Content)
+      // استعلام FTS5 يُطابق على عمود text (tokenized by unicode61)
       final ftsQuery = terms
           .map((term) => '"$term"')
           .join(' ');
@@ -115,7 +116,7 @@ class SearchIndexService {
       // تصفية مجلدات محددة إذا طُلب
       if (volumeNumbers != null && volumeNumbers.isNotEmpty) {
         final placeholders = volumeNumbers.map((_) => '?').join(',');
-        whereClauses.add('search_fts.book_id IN ($placeholders)');
+        whereClauses.add('s.book_id IN ($placeholders)');
         args.addAll(volumeNumbers);
       }
 
@@ -123,7 +124,7 @@ class SearchIndexService {
 
       rows = await _db.rawQuery('''
         SELECT s.book_id, b.title, b.epub_file, s.page_number,
-               s.text, s.normalized
+               s.text
         FROM search_fts
         JOIN search_index s ON s.rowid = search_fts.rowid
         JOIN books b ON b.book_id = s.book_id

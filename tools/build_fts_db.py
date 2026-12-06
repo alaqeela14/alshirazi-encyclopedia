@@ -14,7 +14,6 @@ import sqlite3
 import sys
 import unicodedata
 from pathlib import Path
-from typing import Iterable
 
 try:
     from bs4 import BeautifulSoup
@@ -83,7 +82,11 @@ def extract_epub(path: Path) -> tuple[str, str, list[tuple[str, str]]]:
     title = str(titles[0][0]) if titles else path.stem
     author = str(authors[0][0]) if authors else ""
     documents: list[tuple[str, str]] = []
-    for item in book.get_items_of_type(ITEM_DOCUMENT):
+    # Follow EPUB spine order so logical page numbers match reading order.
+    for spine_entry in book.spine:
+        item = book.get_item_with_id(spine_entry[0])
+        if item is None or item.get_type() != ITEM_DOCUMENT:
+            continue
         _, text = html_to_text(item.get_content())
         if text:
             documents.append((item.get_name(), text))
@@ -128,13 +131,11 @@ def create_schema(connection: sqlite3.Connection) -> None:
         END;
 
         CREATE TRIGGER pages_ad AFTER DELETE ON pages BEGIN
-            INSERT INTO pages_fts(pages_fts, rowid, text_normalized)
-            VALUES ('delete', old.id, old.text_normalized);
+            DELETE FROM pages_fts WHERE docid = old.id;
         END;
 
         CREATE TRIGGER pages_au AFTER UPDATE ON pages BEGIN
-            INSERT INTO pages_fts(pages_fts, rowid, text_normalized)
-            VALUES ('delete', old.id, old.text_normalized);
+            DELETE FROM pages_fts WHERE docid = old.id;
             INSERT INTO pages_fts(rowid, text_normalized)
             VALUES (new.id, new.text_normalized);
         END;

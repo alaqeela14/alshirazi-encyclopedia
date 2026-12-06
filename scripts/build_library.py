@@ -109,7 +109,22 @@ def main():
     db.execute("CREATE INDEX idx_search_book_page ON search_index(book_id, page_number)")
     # FTS5 External Content — يخزن فقط الفهرس المقلوب، النص مرة واحدة في search_index
     db.execute("CREATE VIRTUAL TABLE search_fts USING fts5(text, content='search_index', content_rowid=rowid, tokenize='unicode61 remove_diacritics 1')")
-    # Triggers for auto-sync (created automatically by FTS5 External Content)
+    # External-content FTS5 tables do not synchronize themselves. Keep the
+    # inverted index in sync with the content table using explicit triggers.
+    db.executescript("""
+        CREATE TRIGGER search_index_ai AFTER INSERT ON search_index BEGIN
+            INSERT INTO search_fts(rowid, text) VALUES (new.rowid, new.text);
+        END;
+        CREATE TRIGGER search_index_ad AFTER DELETE ON search_index BEGIN
+            INSERT INTO search_fts(search_fts, rowid, text)
+            VALUES ('delete', old.rowid, old.text);
+        END;
+        CREATE TRIGGER search_index_au AFTER UPDATE ON search_index BEGIN
+            INSERT INTO search_fts(search_fts, rowid, text)
+            VALUES ('delete', old.rowid, old.text);
+            INSERT INTO search_fts(rowid, text) VALUES (new.rowid, new.text);
+        END;
+    """)
     files=sorted([*args.input.glob("*.doc"), *args.input.glob("*.docx")], key=lambda p:p.name.lower())
     errors=[]
     for src in files:

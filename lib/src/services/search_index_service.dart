@@ -124,7 +124,7 @@ class SearchIndexService {
 
       rows = await _db.rawQuery('''
         SELECT s.book_id, b.title, b.epub_file, s.page_number,
-               s.text
+               s.text, s.normalized
         FROM search_fts
         JOIN search_index s ON s.rowid = search_fts.rowid
         JOIN books b ON b.book_id = s.book_id

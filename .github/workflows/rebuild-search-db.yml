@@ -1,0 +1,154 @@
+name: Rebuild and inspect EPUB search database
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/full-search-and-epub
+    paths:
+      - '.github/workflows/rebuild-search-db.yml'
+      - 'scripts/build_library.py'
+      - 'scripts/requirements.txt'
+      - 'assets/volumes.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rebuild-epub-search-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-search-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install conversion tools and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libreoffice-writer
+          python -m pip install --upgrade pip
+          python -m pip install -r scripts/requirements.txt
+
+      - name: Download the 121 original Word volumes
+        run: |
+          mkdir -p "${RUNNER_TEMP}/fiqh-input" "${RUNNER_TEMP}/fiqh-output"
+          for i in $(seq 1 121); do
+            if [ "$i" = "116" ]; then ext=docx; else ext=doc; fi
+            url="https://github.com/${GITHUB_REPOSITORY}/releases/download/fiqh-encyclopedia-v1.0/Alfiqh_${i}.${ext}"
+            echo "Downloading Alfiqh_${i}.${ext}"
+            curl --fail --location --retry 5 --retry-delay 3 \
+              "$url" --output "${RUNNER_TEMP}/fiqh-input/Alfiqh_${i}.${ext}"
+          done
+
+      - name: Prepare official volume titles
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          volumes = json.loads(Path('assets/volumes.json').read_text(encoding='utf-8'))
+          if len(volumes) != 121:
+              raise SystemExit(f'Expected 121 catalog entries, found {len(volumes)}')
+          titles = {f"Alfiqh_{v['number']}.doc": v['title'] for v in volumes}
+          titles["Alfiqh_116.docx"] = next(
+              v['title'] for v in volumes if v['number'] == 116
+          )
+          Path(os.environ["RUNNER_TEMP"], "titles.json").write_text(
+              json.dumps(titles, ensure_ascii=False), encoding='utf-8'
+          )
+          PY
+
+      - name: Convert Word volumes and build EPUB plus SQLite index
+        run: |
+          python scripts/build_library.py \
+            --input "${RUNNER_TEMP}/fiqh-input" \
+            --output "${RUNNER_TEMP}/fiqh-output" \
+            --titles "${RUNNER_TEMP}/titles.json"
+
+      - name: Rebuild and validate the FTS5 index
+        run: |
+          python - <<'PY'
+          import json, os, sqlite3
+          from pathlib import Path
+          from ebooklib import epub
+
+          out = Path(os.environ['RUNNER_TEMP']) / 'fiqh-output'
+          db_path = out / 'search-index.sqlite'
+          epub_files = sorted(out.glob('Alfiqh_*.epub'))
+          if len(epub_files) != 121:
+              raise SystemExit(f'Expected 121 EPUB files, found {len(epub_files)}')
+
+          for file in epub_files:
+              book = epub.read_epub(str(file))
+              readable = [item for item in book.get_items() if item.get_type() == 9]
+              if not readable:
+                  raise SystemExit(f'No readable XHTML content in {file.name}')
+
+          with sqlite3.connect(db_path) as db:
+              db.execute("INSERT INTO search_fts(search_fts) VALUES('rebuild')")
+              integrity = db.execute('PRAGMA integrity_check').fetchone()[0]
+              if integrity != 'ok':
+                  raise SystemExit(f'SQLite integrity_check failed: {integrity}')
+
+              books = db.execute('SELECT COUNT(*) FROM books').fetchone()[0]
+              pages = db.execute('SELECT COUNT(*) FROM search_index').fetchone()[0]
+              indexed_books = db.execute(
+                  'SELECT COUNT(DISTINCT book_id) FROM search_index'
+              ).fetchone()[0]
+              fts_rows = db.execute(
+                  'SELECT COUNT(*) FROM search_fts'
+              ).fetchone()[0]
+
+              if books != 121 or indexed_books != 121 or pages == 0 or fts_rows == 0:
+                  raise SystemExit(
+                      f'Incomplete index: books={books}, indexed_books={indexed_books}, '
+                      f'pages={pages}, fts_rows={fts_rows}'
+                  )
+
+              sample = db.execute(
+                  "SELECT text FROM search_index WHERE length(trim(text)) > 0 LIMIT 1"
+              ).fetchone()
+              if not sample:
+                  raise SystemExit('No searchable text found')
+              sample_word = sample[0].split()[0]
+              match_count = db.execute(
+                  'SELECT COUNT(*) FROM search_fts WHERE search_fts MATCH ?',
+                  (sample_word,)
+              ).fetchone()[0]
+              if match_count == 0:
+                  raise SystemExit('FTS5 MATCH smoke test returned no results')
+
+              print(json.dumps({
+                  'integrity_check': integrity,
+                  'books': books,
+                  'indexed_books': indexed_books,
+                  'page_segments': pages,
+                  'fts_rows': fts_rows,
+                  'sample_match_count': match_count,
+                  'database_bytes': db_path.stat().st_size,
+                  'epub_count': len(epub_files),
+                  'epub_total_bytes': sum(f.stat().st_size for f in epub_files),
+              }, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Upload generated search database and EPUB files
+        uses: actions/upload-artifact@v4
+        with:
+          name: fiqh-search-database-and-epubs
+          path: |
+            ${{ runner.temp }}/fiqh-output/search-index.sqlite
+            ${{ runner.temp }}/fiqh-output/Alfiqh_*.epub
+            ${{ runner.temp }}/fiqh-output/build-report.json
+          if-no-files-found: error
+          retention-days: 30

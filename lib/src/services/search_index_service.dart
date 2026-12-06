@@ -87,6 +87,7 @@ class SearchIndexService {
     if (normalized.isEmpty) return const [];
 
     final generation = _beginGeneration();
+    final useFts = DatabaseHelper.isFtsAvailable;
     final useFts5 = DatabaseHelper.isFts5Available;
 
     // بناء شروط SQL بناءً على توفر FTS5
@@ -104,7 +105,7 @@ class SearchIndexService {
     late final List<Map<String, Object?>> rows;
 
 
-    if (useFts5) {
+    if (useFts) {
       // استخدام FTS5 للبحث السريع (External Content)
       // استعلام FTS5 يُطابق على عمود text (tokenized by unicode61)
       final ftsQuery = terms
@@ -122,6 +123,9 @@ class SearchIndexService {
 
       final whereClause = whereClauses.join(' AND ');
 
+      final orderClause = useFts5
+          ? 'ORDER BY bm25(search_fts), s.book_id, s.page_number'
+          : 'ORDER BY s.book_id, s.page_number';
       rows = await _db.rawQuery('''
         SELECT s.book_id, b.title, b.epub_file, s.page_number,
                s.text, s.normalized
@@ -129,7 +133,7 @@ class SearchIndexService {
         JOIN search_index s ON s.rowid = search_fts.rowid
         JOIN books b ON b.book_id = s.book_id
         WHERE $whereClause
-        ORDER BY bm25(search_fts), s.book_id, s.page_number
+        $orderClause
         LIMIT ?
       ''', [...args, limit]);
     } else {

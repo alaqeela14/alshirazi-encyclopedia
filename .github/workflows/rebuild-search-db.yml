@@ -109,6 +109,15 @@ jobs:
               fts_rows = db.execute(
                   'SELECT COUNT(*) FROM search_fts'
               ).fetchone()[0]
+              sync_triggers = db.execute(
+                  "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' "
+                  "AND name IN ('search_index_ai', 'search_index_ad', 'search_index_au')"
+              ).fetchone()[0]
+
+              if sync_triggers != 3:
+                  raise SystemExit(
+                      f'Expected 3 FTS synchronization triggers, found {sync_triggers}'
+                  )
 
               if books != 121 or indexed_books != 121 or pages == 0 or fts_rows == 0:
                   raise SystemExit(
@@ -145,6 +154,7 @@ jobs:
                   'indexed_books': indexed_books,
                   'page_segments': pages,
                   'fts_rows': fts_rows,
+                  'fts_sync_triggers': sync_triggers,
                   'sample_match_count': match_count,
                   'sample_matched_token': matched_token,
                   'database_bytes': db_path.stat().st_size,

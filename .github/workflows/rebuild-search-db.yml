@@ -121,25 +121,40 @@ jobs:
               ).fetchone()
               if not sample:
                   raise SystemExit('No searchable text found')
-              sample_word = sample[0].split()[0]
-              match_count = db.execute(
-                  'SELECT COUNT(*) FROM search_fts WHERE search_fts MATCH ?',
-                  (sample_word,)
-              ).fetchone()[0]
-              if match_count == 0:
-                  raise SystemExit('FTS5 MATCH smoke test returned no results')
+              import re
+              # FTS5 treats punctuation such as ":" as query operators/column
+              # syntax. Extract real tokens and quote each token as a phrase.
+              tokens = re.findall(r"[\\w\\u0600-\\u06FF]+", sample[0], flags=re.UNICODE)
+              match_count = 0
+              matched_token = None
+              for token in tokens:
+                  safe_query = '"' + token.replace('"', '""') + '"'
+                  match_count = db.execute(
+                      'SELECT COUNT(*) FROM search_fts WHERE search_fts MATCH ?',
+                      (safe_query,)
+                  ).fetchone()[0]
+                  if match_count:
+                      matched_token = token
+                      break
+              if not matched_token:
+                  raise SystemExit('FTS5 MATCH smoke test returned no results for any extracted token')
 
-              print(json.dumps({
+              report = {
                   'integrity_check': integrity,
                   'books': books,
                   'indexed_books': indexed_books,
                   'page_segments': pages,
                   'fts_rows': fts_rows,
                   'sample_match_count': match_count,
+                  'sample_matched_token': matched_token,
                   'database_bytes': db_path.stat().st_size,
                   'epub_count': len(epub_files),
                   'epub_total_bytes': sum(f.stat().st_size for f in epub_files),
-              }, ensure_ascii=False, indent=2))
+              }
+              (out / 'build-report.json').write_text(
+                  json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8'
+              )
+              print(json.dumps(report, ensure_ascii=False, indent=2))
           PY
 
       - name: Upload generated search database and EPUB files

@@ -124,7 +124,7 @@ jobs:
               import re
               # FTS5 treats punctuation such as ":" as query operators/column
               # syntax. Extract real tokens and quote each token as a phrase.
-              tokens = re.findall(r"[\\w\\u0600-\\u06FF]+", sample[0], flags=re.UNICODE)
+              tokens = re.findall(r"[\w\u0600-\u06FF]+", sample[0], flags=re.UNICODE)
               match_count = 0
               matched_token = None
               for token in tokens:

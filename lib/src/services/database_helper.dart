@@ -44,7 +44,11 @@ class DatabaseHelper {
   /// صحيح عندما يكون جدول FTS5 افتراضي افتراضي متاحاً للبحث السريع.
   static bool get isFts5Available => _fts5Available;
 
+  /// FTS4 متاح أيضاً في نسخة Android التي تجهزها عملية البناء.
+  static bool get isFtsAvailable => _ftsAvailable;
+
   static bool _fts5Available = false;
+  static bool _ftsAvailable = false;
 
   static const String _releaseUrl =
       'https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-search-data-v1/search-index.sqlite';
@@ -271,12 +275,18 @@ class DatabaseHelper {
         'SELECT COUNT(*) FROM search_index WHERE book_id = 121 LIMIT 1',
       );
 
-      // FTS5 table created at build time (External Content). Verify it's accessible.
+      // اكتشاف نوع محرك البحث: نسخة CI قد تجهز FTS4 لتوافق Android،
+      // بينما قاعدة الإصدار الأصلية تستخدم FTS5.
       try {
+        final definition = await db.rawQuery(
+          "SELECT sql FROM sqlite_master WHERE type='table' AND name='search_fts'",
+        );
+        final sql = definition.isEmpty ? '' : (definition.first['sql']?.toString() ?? '');
         await db.rawQuery('SELECT rowid FROM search_fts LIMIT 1');
-        _fts5Available = true;
+        _ftsAvailable = true;
+        _fts5Available = sql.toLowerCase().contains('fts5');
       } catch (_) {
-        // FTS5 غير مدعوم على هذا الجهاز، سيتم استخدام LIKE كبديل
+        _ftsAvailable = false;
         _fts5Available = false;
       }
 

@@ -14,9 +14,6 @@ import 'reader_screen.dart' as pdf;
 
 enum _Mode { names, words, page, number }
 
-/// مصدر البحث لخيار «بحث بالكلمات».
-enum _SearchSource { offline, online }
-
 /// اختيار المجلدات للبحث.
 enum _VolumeSelection { all, single, multiple }
 
@@ -47,10 +44,8 @@ class _SearchScreenState extends State<SearchScreen> {
   double _downloadProgress = 0.0;
 
   /// إعدادات «بحث بالكلمات».
-  _SearchSource _source = _SearchSource.offline;
   _VolumeSelection _volumeSelection = _VolumeSelection.all;
   _SearchType _searchType = _SearchType.word;
-  final List<int> _selectedVolumes = [];
   Set<int> _multipleSelected = {};
 
   /// عداد جيل البحث لمنع ظهور نتائج استعلام قديم بعد كتابة استعلام أحدث.

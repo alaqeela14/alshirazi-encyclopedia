@@ -181,6 +181,11 @@ class _SearchScreenState extends State<SearchScreen> {
     try {
       switch (_mode) {
         case _Mode.words:
+          if (_volumeSelection == _VolumeSelection.multiple &&
+              _multipleSelected.isEmpty) {
+            _message = 'حدّد المجلدات التي تريد البحث فيها أولاً.';
+            break;
+          }
           final List<int>? selected;
           switch (_volumeSelection) {
             case _VolumeSelection.all:
@@ -474,6 +479,18 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
               ),
 
+              if (_source == _SearchSource.offline)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      'الفهارس المتاحة دون إنترنت: ${_offlineAvailable.length} من 121',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ),
+
               // اختيار المجلدات: جميع / واحد / متعدد
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
@@ -553,6 +570,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
 
               if (_source == _SearchSource.offline &&
+                  _offlineAvailable.isNotEmpty &&
                   _volumeSelection != _VolumeSelection.all &&
                   _requestedVolumes().any((v) => !_offlineAvailable.contains(v)))
                 Padding(

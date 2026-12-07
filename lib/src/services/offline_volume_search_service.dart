@@ -10,7 +10,7 @@ import 'search_index_service.dart';
 
 /// فهارس مستقلة لكل مجلد؛ لا تحتاج إلى تنزيل قاعدة الموسوعة كاملة.
 class OfflineVolumeSearchService {
-  static const String _baseUrl = String.fromEnvironment('FIQH_SEARCH_API_URL');
+  static const String _releaseBaseUrl = 'https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-offline-indexes-v1';
 
   static Future<Directory> _directory() async {
     final docs = await getApplicationDocumentsDirectory();
@@ -36,14 +36,12 @@ class OfflineVolumeSearchService {
   }
 
   static Future<void> downloadVolume(int volume) async {
-    if (_baseUrl.isEmpty) throw StateError('عنوان خادم البحث غير مضبوط في التطبيق.');
     final target = await _file(volume);
     if (await target.exists() && await target.length() > 0) return;
     final temp = File('${target.path}.tmp');
     if (await temp.exists()) await temp.delete();
 
-    final baseUrl = _baseUrl.replaceFirst(RegExp(r'/+$'), '');
-    final uri = Uri.parse('$baseUrl/api/offline/$volume');
+    final uri = Uri.parse('$_releaseBaseUrl/Alfiqh_$volume.sqlite.gz');
     final response = await http.get(uri).timeout(const Duration(minutes: 3));
     if (response.statusCode != 200) {
       throw Exception('تعذّر تنزيل فهرس المجلد $volume (${response.statusCode})');

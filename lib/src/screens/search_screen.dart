@@ -556,6 +556,23 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                 ),
 
+              if (_source == _SearchSource.offline &&
+                  _volumeSelection != _VolumeSelection.all &&
+                  _requestedVolumes().any((v) => !_offlineAvailable.contains(v)))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _preparing ? null : _retryPrepare,
+                      icon: const Icon(Icons.download),
+                      label: Text(_preparing
+                          ? 'جارٍ تنزيل الفهارس…'
+                          : 'تنزيل فهارس المجلدات المحددة'),
+                    ),
+                  ),
+                ),
+
               // نوع البحث: كلمة / كلمات / عبارة
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),

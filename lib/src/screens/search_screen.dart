@@ -627,7 +627,7 @@ class _SearchScreenState extends State<SearchScreen> {
             if (_searching || _openingBook) const LinearProgressIndicator(),
 
             Expanded(
-              child: _preparing && _mode == _Mode.words
+              child: (_preparing || _preparingError) && _mode == _Mode.words
                   ? _preparingBody()
                   : _hits.isNotEmpty
                       ? ListView.separated(

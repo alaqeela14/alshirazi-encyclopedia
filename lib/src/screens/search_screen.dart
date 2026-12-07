@@ -89,52 +89,57 @@ class _SearchScreenState extends State<SearchScreen> {
     await prefs.setString(_historyKey, jsonEncode(_history));
   }
 
-  /// يفتح قاعدة البيانات إذا كانت متوفرة؛ وإلا يحملها في الخلفية
-  /// مع ترك الواجهة تفاعلية بالكامل.
+  /// يفتح الفهرس المحلي إن كان موجوداً، ولا يبدأ أي تنزيل تلقائي.
+  /// بذلك لا تُحمّل قاعدة البحث الكبيرة لمجرد فتح شاشة البحث.
   Future<void> _prepare() async {
     if (!mounted) return;
     setState(() { _preparing = true; _preparingError = false; });
-
-    // المسار السريع: قاعدة موجودة مسبقاً (مضمّنة أو محمّلة سابقاً)
     try {
       final opened = await SearchIndexService.openOffline();
       if (!mounted) { await opened.close(); return; }
-      if (mounted) {
-        setState(() { _index = opened; _preparing = false; });
-      }
-      return;
+      setState(() {
+        _index = opened;
+        _preparing = false;
+        _preparingError = false;
+      });
     } catch (_) {
-      // غير متوفرة بعد؛ انتقل إلى مسار التنزيل
-    }
-
-    final ok = await DatabaseHelper.ensureDownloaded();
-    if (!mounted) return;
-
-    if (ok) {
-      try {
-        final opened = await SearchIndexService.openOffline();
-        if (!mounted) { await opened.close(); return; }
-        if (mounted) {
-          setState(() {
-            _index = opened;
-            _preparing = false;
-            _preparingError = false;
-          });
-        }
-      } catch (_) {
-        if (mounted) setState(() { _preparing = false; _preparingError = true; });
-      }
-    } else if (mounted) {
-      setState(() { _preparing = false; _preparingError = true; });
+      if (!mounted) return;
+      setState(() {
+        _preparing = false;
+        _preparingError = true;
+        _message = 'فهرس البحث المحلي غير محمّل على هذا الجهاز.';
+      });
     }
   }
 
-  /// إعادة المحاولة بعد فشل، دون مغادرة الشاشة.
+  /// تنزيل الفهرس المحلي فقط بعد اختيار المستخدم.
   Future<void> _retryPrepare() async {
     await DatabaseHelper.close();
     if (!mounted) return;
-    setState(() { _index = null; _preparingError = false; });
-    await _prepare();
+    setState(() {
+      _index = null;
+      _preparing = true;
+      _preparingError = false;
+    });
+    try {
+      final ok = await DatabaseHelper.ensureDownloaded();
+      if (!mounted) return;
+      if (!ok) throw Exception(DatabaseHelper.downloadError ?? 'تعذّر تنزيل الفهرس');
+      final opened = await SearchIndexService.openOffline();
+      if (!mounted) { await opened.close(); return; }
+      setState(() {
+        _index = opened;
+        _preparing = false;
+        _preparingError = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _preparing = false;
+        _preparingError = true;
+        _message = 'تعذّر تنزيل فهرس البحث: $e';
+      });
+    }
   }
 
   String get _hint => switch (_mode) {
@@ -338,7 +343,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   const Icon(Icons.cloud_off, size: 44),
                   const SizedBox(height: 14),
                   const Text(
-                    'تعذّر تجهيز البحث دون اتصال.',
+                    'البحث دون إنترنت غير مُفعّل بعد على هذا الجهاز.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
@@ -353,7 +358,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   FilledButton.icon(
                     onPressed: _retryPrepare,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('إعادة المحاولة'),
+                    label: const Text('تنزيل فهرس البحث للاستخدام دون إنترنت'),
                   ),
                 ],
               )
@@ -363,7 +368,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   const CircularProgressIndicator(),
                   const SizedBox(height: 18),
                   const Text(
-                    'جارٍ تحميل فهرس البحث الشامل لأول مرة…',
+                    'جارٍ تنزيل فهرس البحث بعد طلبك…',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 6),

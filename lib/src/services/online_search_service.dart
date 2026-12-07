@@ -12,7 +12,7 @@ class OnlineSearchService {
     if (volumeNumbers != null && volumeNumbers.isNotEmpty) params['volumes'] = volumeNumbers.join(',');
     final uri = Uri.parse('$_baseUrl/api/search').replace(queryParameters: params);
     final response = await http.get(uri).timeout(const Duration(seconds: 45));
-    if (response.statusCode != 200) throw Exception('خادم البحث أعاد رمز \${response.statusCode}');
+    if (response.statusCode != 200) throw Exception('خادم البحث أعاد رمز ${response.statusCode}');
     final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     final items = decoded['items'] as List<dynamic>? ?? const [];
     return items.map((item) {

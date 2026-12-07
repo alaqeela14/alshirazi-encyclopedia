@@ -10,7 +10,8 @@ class OnlineSearchService {
     if (_baseUrl.isEmpty) throw StateError('لم يتم نشر خادم البحث بعد أو لم يُربط عنوانه بنسخة التطبيق.');
     final params = <String, String>{'q': query, 'type': phrase ? 'phrase' : 'words', 'limit': '$limit'};
     if (volumeNumbers != null && volumeNumbers.isNotEmpty) params['volumes'] = volumeNumbers.join(',');
-    final uri = Uri.parse('${_baseUrl.replaceFirst(RegExp(r'/+.replace(queryParameters: params);
+    final baseUrl = _baseUrl.replaceFirst(RegExp("/+$"), "");
+    final uri = Uri.parse('$baseUrl/api/search').replace(queryParameters: params);
     final response = await http.get(uri).timeout(const Duration(seconds: 45));
     if (response.statusCode != 200) throw Exception('خادم البحث أعاد رمز ${response.statusCode}');
     final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;

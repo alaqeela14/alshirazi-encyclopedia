@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 concurrency:
@@ -77,47 +77,6 @@ jobs:
           test -n "$id" && test "$id" != "null"
           sed "s/__D1_DATABASE_ID__/$id/" cloudflare/wrangler.toml > cloudflare/wrangler.generated.toml
 
-      - name: Find or create Cloudflare R2 bucket
-        run: |
-          set -euo pipefail
-          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets"
-
-          # Keep the response body even on HTTP errors so Cloudflare's exact
-          # error code/message is visible in the Actions log (never print headers).
-          status=$(curl --silent --show-error -o /tmp/r2-list-response.json -w "%{http_code}" \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url")
-          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
-            echo "::error::Cloudflare R2 bucket listing returned HTTP $status"
-            jq -r '.errors[]? | "Cloudflare error " + (.code|tostring) + ": " + .message' /tmp/r2-list-response.json || cat /tmp/r2-list-response.json
-            exit 1
-          fi
-
-          response=$(cat /tmp/r2-list-response.json)
-          echo "$response" | jq -e '.success == true' >/dev/null || {
-            echo "::error::Cloudflare R2 bucket listing returned an API error"
-            jq -r '.errors[]? | "Cloudflare error " + (.code|tostring) + ": " + .message' /tmp/r2-list-response.json
-            exit 1
-          }
-
-          exists=$(echo "$response" | jq -r '.result.buckets[]? | select(.name=="fiqh-offline-indexes") | .name' | head -n1)
-          if [ -z "$exists" ]; then
-            status=$(curl --silent --show-error -o /tmp/r2-create-response.json -w "%{http_code}" -X POST \
-              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
-              --data '{"name":"fiqh-offline-indexes"}' "$url")
-            if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
-              echo "::error::Cloudflare R2 bucket creation returned HTTP $status"
-              jq -r '.errors[]? | "Cloudflare error " + (.code|tostring) + ": " + .message' /tmp/r2-create-response.json || cat /tmp/r2-create-response.json
-              exit 1
-            fi
-            jq -e '.success == true' /tmp/r2-create-response.json >/dev/null || {
-              echo "::error::Cloudflare R2 bucket creation returned an API error"
-              jq -r '.errors[]? | "Cloudflare error " + (.code|tostring) + ": " + .message' /tmp/r2-create-response.json
-              exit 1
-            }
-          else
-            echo "Cloudflare R2 bucket fiqh-offline-indexes already exists."
-          fi
-
       - name: Download and validate canonical database
         run: |
           set -euo pipefail
@@ -162,14 +121,23 @@ jobs:
             npx wrangler d1 execute fiqh-search-prod --remote --file="$file" --config=cloudflare/wrangler.generated.toml
           done
 
-      - name: Upload compressed per-volume indexes to R2
+      - name: Publish compressed offline indexes as GitHub Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for file in build/cloudflare/export/shards/*.sqlite.gz; do
-            name=$(basename "$file")
-            npx wrangler r2 object put "fiqh-offline-indexes/volumes/$name" \
-              --file="$file" --remote --config=cloudflare/wrangler.generated.toml
-          done
+          TAG="fiqh-offline-indexes-v1"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "فهارس البحث دون إنترنت - موسوعة الفقه" \
+              --notes "فهارس SQLite مضغوطة مستقلة للمجلدات الـ121. ينزّل التطبيق فهرس المجلد عند طلب استخدامه دون إنترنت." \
+              --target "$GITHUB_REF_NAME"
+          fi
+          count=$(find build/cloudflare/export/shards -maxdepth 1 -name 'Alfiqh_*.sqlite.gz' | wc -l)
+          test "$count" -eq 121 || { echo "::error::Expected 121 offline index files, found $count"; exit 1; }
+          gh release upload "$TAG" build/cloudflare/export/shards/Alfiqh_*.sqlite.gz \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          echo "Published $count compressed offline volume indexes."
 
       - name: Deploy Worker
         id: deploy

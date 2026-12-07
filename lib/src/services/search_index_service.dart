@@ -231,36 +231,7 @@ class SearchIndexService {
   static Future<String> ensureEpubStandalone(String fileName) async {
     final safeName = p.basename(fileName);
     if (safeName != fileName ||
-        !RegExp(r'^Alfiqh_\\d+\\.epub
-    final url =
-        'https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-search-data-v1/$fileName';
-    final client = HttpClient();
-    try {
-      final request = await client.getUrl(Uri.parse(url));
-      final response = await request.close();
-      if (response.statusCode != 200) {
-        throw Exception('تعذّر تحميل الكتاب (HTTP ${response.statusCode})');
-      }
-      final temporary = File('${file.path}.tmp');
-      if (await temporary.exists()) await temporary.delete();
-      final sink = temporary.openWrite();
-      try {
-        await response.forEach(sink.add);
-        await sink.flush();
-      } finally {
-        await sink.close();
-      }
-      await temporary.rename(file.path);
-    } finally {
-      client.close(force: true);
-    }
-  }
-
-  Future<void> close() async {
-    // DatabaseHelper يمتلك دورة حياة قاعدة البيانات الواحدة.
-  }
-}
-).hasMatch(safeName)) {
+        !RegExp('^Alfiqh_[0-9]+[.]epub$').hasMatch(safeName)) {
       throw const FormatException('اسم ملف الكتاب غير صالح');
     }
     final documents = await getApplicationDocumentsDirectory();

@@ -7,7 +7,3 @@ workers_dev = true
 binding = "FIQH_DB"
 database_name = "fiqh-search-prod"
 database_id = "__D1_DATABASE_ID__"
-
-[[r2_buckets]]
-binding = "FIQH_OFFLINE"
-bucket_name = "fiqh-offline-indexes"

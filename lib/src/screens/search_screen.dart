@@ -34,7 +34,6 @@ class SearchScreen extends StatefulWidget {
 }
 
 class _SearchScreenState extends State<SearchScreen> {
-  SearchIndexService? _index;
   final _query = TextEditingController();
   _Mode _mode = _Mode.words;
   int? _volumeNumber;
@@ -44,14 +43,12 @@ class _SearchScreenState extends State<SearchScreen> {
 
   /// صحيح حتى تصبح قاعدة البيانات غير المتصلة جاهزة (مضمّنة أو محمّلة).
   bool _preparing = true;
-  bool _preparingError = false;
   Set<int> _offlineAvailable = {};
 
   /// إعدادات «بحث بالكلمات».
   _SearchSource _source = _SearchSource.online;
   _VolumeSelection _volumeSelection = _VolumeSelection.all;
   _SearchType _searchType = _SearchType.word;
-  final List<int> _selectedVolumes = [];
   Set<int> _multipleSelected = {};
 
   /// عداد جيل البحث لمنع ظهور نتائج استعلام قديم بعد كتابة استعلام أحدث.
@@ -100,11 +97,10 @@ class _SearchScreenState extends State<SearchScreen> {
       setState(() {
         _offlineAvailable = available;
         _preparing = false;
-        _preparingError = false;
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() { _preparing = false; _preparingError = true; });
+      setState(() { _preparing = false; });
     }
   }
 
@@ -135,7 +131,7 @@ class _SearchScreenState extends State<SearchScreen> {
         }
       }
       if (!mounted) return;
-      setState(() { _preparing = false; _preparingError = false; });
+      setState(() { _preparing = false; });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('أصبحت فهارس ${requested.length} مجلداً متاحة دون إنترنت.')),
       );

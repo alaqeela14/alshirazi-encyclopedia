@@ -99,7 +99,7 @@ jobs:
         run: |
           set -euo pipefail
           npx wrangler d1 execute fiqh-search-prod --remote --file=cloudflare/migrations/0001_init.sql --config=cloudflare/wrangler.generated.toml
-          printf 'DELETE FROM search_fts;\nDELETE FROM search_index;\nDELETE FROM books;\n' > build/cloudflare/reset.sql
+          printf 'DROP TABLE IF EXISTS search_fts;\nDELETE FROM search_index;\nDELETE FROM books;\nCREATE VIRTUAL TABLE search_fts USING fts5(normalized, content=\'search_index\', content_rowid=\'id\', tokenize=\'unicode61 remove_diacritics 2\');\n' > build/cloudflare/reset.sql
           npx wrangler d1 execute fiqh-search-prod --remote --file=build/cloudflare/reset.sql --config=cloudflare/wrangler.generated.toml
 
       - name: Import full-text data into D1

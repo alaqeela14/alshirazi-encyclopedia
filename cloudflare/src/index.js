@@ -71,18 +71,6 @@ export default {
         return json({ query, count: items.length, items });
       } catch (error) { return json({ error: "search_failed", detail: String(error) }, 503); }
     }
-    const match = url.pathname.match(/^\/api\/offline\/([1-9]|[1-9]\d|1[01]\d|12[01])$/);
-    if (match) {
-      const volume = Number(match[1]);
-      const object = await env.FIQH_OFFLINE.get("volumes/Alfiqh_" + volume + ".sqlite.gz");
-      if (!object) return json({ error: "volume_not_available", volume }, 404);
-      const headers = new Headers(cors);
-      headers.set("Content-Type", "application/gzip");
-      headers.set("Content-Disposition", 'attachment; filename="Alfiqh_' + volume + '.sqlite.gz"');
-      headers.set("ETag", object.httpEtag);
-      headers.set("Cache-Control", "public, max-age=86400");
-      return new Response(object.body, { headers });
-    }
     return json({ error: "not_found" }, 404);
   },
 };

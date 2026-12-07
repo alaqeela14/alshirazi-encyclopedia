@@ -242,6 +242,7 @@ class SearchIndexService {
     }
     return file.path;
   }
+
   static Future<void> _downloadEpub(String fileName, File file) async {
     final url =
         'https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-search-data-v1/$fileName';

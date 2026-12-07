@@ -171,10 +171,10 @@ jobs:
         continue-on-error: true
 
       - name: Build release APK
-        run: flutter build apk --release --split-per-abi
+        run: flutter build apk --release --split-per-abi --dart-define=FIQH_SEARCH_API_URL=${{ vars.FIQH_SEARCH_API_URL }}
 
       - name: Build app bundle
-        run: flutter build appbundle --release
+        run: flutter build appbundle --release --dart-define=FIQH_SEARCH_API_URL=${{ vars.FIQH_SEARCH_API_URL }}
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4

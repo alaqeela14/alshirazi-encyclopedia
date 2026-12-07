@@ -33,11 +33,11 @@ class OfflineVolumeSearchService {
     if (_baseUrl.isEmpty) throw StateError('عنوان خادم البحث غير مضبوط في التطبيق.');
     final target = await _file(volume);
     if (await target.exists() && await target.length() > 0) return;
-    final temp = File('\${target.path}.tmp');
+    final temp = File('${target.path}.tmp');
     if (await temp.exists()) await temp.delete();
     final uri = Uri.parse('$_baseUrl/api/offline/$volume');
     final response = await http.get(uri).timeout(const Duration(minutes: 3));
-    if (response.statusCode != 200) throw Exception('تعذّر تنزيل فهرس المجلد $volume (\${response.statusCode})');
+    if (response.statusCode != 200) throw Exception('تعذّر تنزيل فهرس المجلد $volume (${response.statusCode})');
     final bytes = gzip.decode(response.bodyBytes);
     await temp.writeAsBytes(bytes, flush: true);
     Database? db;
@@ -62,8 +62,8 @@ class OfflineVolumeSearchService {
     if (normalized.isEmpty || volumes.isEmpty) return const [];
     final terms = phrase ? [normalized] : normalized.split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
     final expression = phrase
-      ? '"\${normalized.replaceAll('"', '""')}"'
-      : terms.map((x) => '"\${x.replaceAll('"', '""')}"').join(' AND ');
+      ? '"${normalized.replaceAll('"', '""')}"'
+      : terms.map((x) => '"${x.replaceAll('"', '""')}"').join(' AND ');
     final hits = <SearchHit>[];
     for (final volume in volumes) {
       final file = await _file(volume);

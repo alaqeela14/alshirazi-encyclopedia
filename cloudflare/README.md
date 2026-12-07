@@ -11,7 +11,7 @@
 
 ## النشر
 سير العمل deploy-cloudflare-search.yml ينشئ D1 وR2 عند عدم وجودهما، ويجهز البيانات ثم ينشر Worker. يحتاج مستودع GitHub إلى السرّين:
-- CLOUDFLARE_API_TOKEN: صلاحيات Workers Scripts:Edit وD1:Edit وR2 Storage:Edit وAccount:Read.
+- CLOUDFLARE_API_TOKEN: صلاحيات Workers Scripts:Edit وD1:Edit وR2 Storage:Edit.
 - CLOUDFLARE_ACCOUNT_ID: معرّف حساب Cloudflare.
 
 لا تضع رمز Cloudflare داخل ملفات المستودع أو التطبيق. بعد أول نشر يحدّث سير العمل متغير المستودع FIQH_SEARCH_API_URL بعنوان Worker.

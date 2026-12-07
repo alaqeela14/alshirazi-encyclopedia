@@ -39,6 +39,17 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Add CLOUDFLARE_ACCOUNT_ID to repository Actions secrets."; exit 1; }
 
 
+      - name: Verify Cloudflare API token
+        run: |
+          set -euo pipefail
+          response=$(curl --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/user/tokens/verify")
+          echo "$response" | jq -e '.success == true' >/dev/null || {
+            echo "::error::Cloudflare rejected CLOUDFLARE_API_TOKEN. Replace the GitHub Actions secret with the newly generated token value."
+            echo "$response" | jq -r '.errors[]?.message // empty'
+            exit 1
+          }
+
       - name: Install Wrangler
         run: npm install --global wrangler@4
 

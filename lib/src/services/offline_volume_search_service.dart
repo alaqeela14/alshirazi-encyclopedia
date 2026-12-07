@@ -35,7 +35,8 @@ class OfflineVolumeSearchService {
     if (await target.exists() && await target.length() > 0) return;
     final temp = File('${target.path}.tmp');
     if (await temp.exists()) await temp.delete();
-    final uri = Uri.parse('${_baseUrl.replaceFirst(RegExp(r'/+;
+    final baseUrl = _baseUrl.replaceFirst(RegExp("/+$"), "");
+    final uri = Uri.parse('$baseUrl/api/offline/$volume');
     final response = await http.get(uri).timeout(const Duration(minutes: 3));
     if (response.statusCode != 200) throw Exception('تعذّر تنزيل فهرس المجلد $volume (${response.statusCode})');
     final bytes = gzip.decode(response.bodyBytes);

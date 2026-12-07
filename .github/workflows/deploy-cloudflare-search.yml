@@ -80,14 +80,42 @@ jobs:
       - name: Find or create Cloudflare R2 bucket
         run: |
           set -euo pipefail
-          response=$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets")
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets"
+
+          # Keep the response body even on HTTP errors so Cloudflare's exact
+          # error code/message is visible in the Actions log (never print headers).
+          status=$(curl --silent --show-error -o /tmp/r2-list-response.json -w "%{http_code}" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url")
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Cloudflare R2 bucket listing returned HTTP $status"
+            jq -r '.errors[]? | "Cloudflare error " + (.code|tostring) + ": " + .message' /tmp/r2-list-response.json || cat /tmp/r2-list-response.json
+            exit 1
+          fi
+
+          response=$(cat /tmp/r2-list-response.json)
+          echo "$response" | jq -e '.success == true' >/dev/null || {
+            echo "::error::Cloudflare R2 bucket listing returned an API error"
+            jq -r '.errors[]? | "Cloudflare error " + (.code|tostring) + ": " + .message' /tmp/r2-list-response.json
+            exit 1
+          }
+
           exists=$(echo "$response" | jq -r '.result.buckets[]? | select(.name=="fiqh-offline-indexes") | .name' | head -n1)
           if [ -z "$exists" ]; then
-            curl --fail --silent --show-error -X POST \
+            status=$(curl --silent --show-error -o /tmp/r2-create-response.json -w "%{http_code}" -X POST \
               -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
-              --data '{"name":"fiqh-offline-indexes"}' \
-              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets"
+              --data '{"name":"fiqh-offline-indexes"}' "$url")
+            if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+              echo "::error::Cloudflare R2 bucket creation returned HTTP $status"
+              jq -r '.errors[]? | "Cloudflare error " + (.code|tostring) + ": " + .message' /tmp/r2-create-response.json || cat /tmp/r2-create-response.json
+              exit 1
+            fi
+            jq -e '.success == true' /tmp/r2-create-response.json >/dev/null || {
+              echo "::error::Cloudflare R2 bucket creation returned an API error"
+              jq -r '.errors[]? | "Cloudflare error " + (.code|tostring) + ": " + .message' /tmp/r2-create-response.json
+              exit 1
+            }
+          else
+            echo "Cloudflare R2 bucket fiqh-offline-indexes already exists."
           fi
 
       - name: Download and validate canonical database

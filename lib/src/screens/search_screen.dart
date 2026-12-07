@@ -7,8 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/volume.dart';
 import '../services/catalog_service.dart';
 import '../services/library_service.dart';
-import '../services/database_helper.dart';
 import '../services/search_index_service.dart';
+import '../services/online_search_service.dart';
+import '../services/offline_volume_search_service.dart';
 import 'epub_reader_screen.dart' as epub;
 import 'reader_screen.dart' as pdf;
 
@@ -44,10 +45,10 @@ class _SearchScreenState extends State<SearchScreen> {
   /// صحيح حتى تصبح قاعدة البيانات غير المتصلة جاهزة (مضمّنة أو محمّلة).
   bool _preparing = true;
   bool _preparingError = false;
-  double _downloadProgress = 0.0;
+  Set<int> _offlineAvailable = {};
 
   /// إعدادات «بحث بالكلمات».
-  _SearchSource _source = _SearchSource.offline;
+  _SearchSource _source = _SearchSource.online;
   _VolumeSelection _volumeSelection = _VolumeSelection.all;
   _SearchType _searchType = _SearchType.word;
   final List<int> _selectedVolumes = [];
@@ -89,56 +90,58 @@ class _SearchScreenState extends State<SearchScreen> {
     await prefs.setString(_historyKey, jsonEncode(_history));
   }
 
-  /// يفتح الفهرس المحلي إن كان موجوداً، ولا يبدأ أي تنزيل تلقائي.
-  /// بذلك لا تُحمّل قاعدة البحث الكبيرة لمجرد فتح شاشة البحث.
+  /// يكتشف الفهارس المنفصلة الموجودة على الجهاز دون فتح أو تنزيل قاعدة شاملة.
   Future<void> _prepare() async {
     if (!mounted) return;
-    setState(() { _preparing = true; _preparingError = false; });
+    setState(() => _preparing = true);
     try {
-      final opened = await SearchIndexService.openOffline();
-      if (!mounted) { await opened.close(); return; }
+      final available = await OfflineVolumeSearchService.availableVolumes();
+      if (!mounted) return;
       setState(() {
-        _index = opened;
+        _offlineAvailable = available;
         _preparing = false;
         _preparingError = false;
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() {
-        _preparing = false;
-        _preparingError = true;
-        _message = 'فهرس البحث المحلي غير محمّل على هذا الجهاز.';
-      });
+      setState(() { _preparing = false; _preparingError = true; });
     }
   }
 
-  /// تنزيل الفهرس المحلي فقط بعد اختيار المستخدم.
+  List<int> _requestedVolumes() {
+    switch (_volumeSelection) {
+      case _VolumeSelection.all:
+        return List<int>.generate(121, (i) => i + 1);
+      case _VolumeSelection.single:
+        return _volumeNumber == null ? [] : [_volumeNumber!];
+      case _VolumeSelection.multiple:
+        return _multipleSelected.toList()..sort();
+    }
+  }
+
   Future<void> _retryPrepare() async {
-    await DatabaseHelper.close();
-    if (!mounted) return;
-    setState(() {
-      _index = null;
-      _preparing = true;
-      _preparingError = false;
-    });
+    final requested = _requestedVolumes();
+    if (_volumeSelection == _VolumeSelection.all || requested.isEmpty) {
+      setState(() => _message = 'اختر مجلداً واحداً أو مجلدات محددة لتنزيل فهارسها، تجنباً لتنزيل الموسوعة كاملة.');
+      return;
+    }
+    setState(() { _preparing = true; _message = null; });
     try {
-      final ok = await DatabaseHelper.ensureDownloaded();
+      for (final volume in requested) {
+        if (!_offlineAvailable.contains(volume)) {
+          await OfflineVolumeSearchService.downloadVolume(volume);
+          if (!mounted) return;
+          setState(() => _offlineAvailable = {..._offlineAvailable, volume});
+        }
+      }
       if (!mounted) return;
-      if (!ok) throw Exception(DatabaseHelper.downloadError ?? 'تعذّر تنزيل الفهرس');
-      final opened = await SearchIndexService.openOffline();
-      if (!mounted) { await opened.close(); return; }
-      setState(() {
-        _index = opened;
-        _preparing = false;
-        _preparingError = false;
-      });
+      setState(() { _preparing = false; _preparingError = false; });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('أصبحت فهارس ${requested.length} مجلداً متاحة دون إنترنت.')),
+      );
     } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _preparing = false;
-        _preparingError = true;
-        _message = 'تعذّر تنزيل فهرس البحث: $e';
-      });
+      setState(() { _preparing = false; _message = 'تعذّر تنزيل الفهرس: $e'; });
     }
   }
 
@@ -150,8 +153,10 @@ class _SearchScreenState extends State<SearchScreen> {
       };
 
   /// صحيح عندما يكون البحث متاحاً (لا تجميد، génération حديثة).
-  bool get _canSearch =>
-      !_searching && (_mode == _Mode.words ? _index != null : true);
+  bool get _canSearch => !_searching &&
+      (_mode == _Mode.words
+          ? (_source == _SearchSource.online || _offlineAvailable.isNotEmpty)
+          : true);
 
   /// начинает جيل بحث جديد ويعيد رقمه. أي استدعاء لـ setState بعد استعلام أقدم
   /// سيتجاهل نتائجه لأن الجيل تغيّر.
@@ -180,38 +185,46 @@ class _SearchScreenState extends State<SearchScreen> {
     try {
       switch (_mode) {
         case _Mode.words:
-          if (_index == null) {
-            if (_searchGeneration != generation) break;
-            _message = _preparing
-                ? 'جارٍ تجهيز البحث، انتظر لحظات…'
-                : 'تعذّر تجهيز البحث. اضغط إعادة المحاولة.';
-            break;
-          }
-          final List<int>? volumes;
+          final List<int>? selected;
           switch (_volumeSelection) {
             case _VolumeSelection.all:
-              volumes = null;
+              selected = null;
               break;
             case _VolumeSelection.single:
-              volumes = _volumeNumber != null ? [_volumeNumber!] : null;
+              selected = _volumeNumber == null ? null : [_volumeNumber!];
               break;
             case _VolumeSelection.multiple:
-              volumes = _multipleSelected.isNotEmpty
-                  ? _multipleSelected.toList()
-                  : null;
+              selected = _multipleSelected.isEmpty ? null : _multipleSelected.toList();
               break;
           }
-          final hits = await _index!.search(
-            query: q,
-            limit: 100,
-            phrase: _searchType == _SearchType.phrase,
-            volumeNumbers: volumes,
-          );
+          final List<SearchHit> hits;
+          if (_source == _SearchSource.online) {
+            hits = await OnlineSearchService.search(
+              query: q,
+              limit: 100,
+              phrase: _searchType == _SearchType.phrase,
+              volumeNumbers: selected,
+            );
+          } else {
+            final available = selected == null
+                ? (_offlineAvailable.toList()..sort())
+                : selected.where(_offlineAvailable.contains).toList();
+            if (available.isEmpty) {
+              if (_searchGeneration == generation && mounted) {
+                setState(() => _message = 'لا توجد فهارس محمّلة للمجلدات المحددة. اختر مجلداً ثم نزّل فهرسه.');
+              }
+              break;
+            }
+            hits = await OfflineVolumeSearchService.search(
+              query: q, volumes: available, limit: 100,
+              phrase: _searchType == _SearchType.phrase,
+            );
+          }
           if (_searchGeneration != generation) break;
           if (!mounted) break;
           setState(() {
             _hits = hits;
-            if (hits.isEmpty) _message = 'لا توجد كلمة مطابقة في الموسوعة';
+            if (hits.isEmpty) _message = 'لا توجد كلمة مطابقة في المجلدات المحددة';
           });
           break;
 
@@ -284,7 +297,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final generation = _searchGeneration;
     setState(() => _openingBook = true);
     try {
-      final path = await _index!.ensureEpub(hit.epubFile);
+      final path = await SearchIndexService.ensureEpubStandalone(hit.epubFile);
       if (generation != _searchGeneration) return;
       if (!mounted) return;
       await Navigator.push(
@@ -327,63 +340,39 @@ class _SearchScreenState extends State<SearchScreen> {
   void dispose() {
     _debounce?.cancel();
     _query.dispose();
-    _index?.close();
     super.dispose();
   }
 
-  /// بناء محتوى منطقة التحضير (التحميل الأول أو الخطأ).
+  /// دعوة لتنزيل فهارس المجلدات التي يختارها المستخدم فقط.
   Widget _preparingBody() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: _preparingError
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.cloud_off, size: 44),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'البحث دون إنترنت غير مُفعّل بعد على هذا الجهاز.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  if (DatabaseHelper.downloadError != null)
-                    Text(
-                      DatabaseHelper.downloadError!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: _retryPrepare,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('تنزيل فهرس البحث للاستخدام دون إنترنت'),
-                  ),
-                ],
-              )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'جارٍ تنزيل فهرس البحث بعد طلبك…',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${(_downloadProgress * 100).round()}%',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'البحث بالأسماء والأرقام متاح الآن',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ],
-              ),
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_download_outlined, size: 42),
+            const SizedBox(height: 12),
+            const Text('لا توجد فهارس محلية لهذا الاختيار بعد.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text(
+              'المجلدات المحمّلة دون إنترنت: ${_offlineAvailable.length} من 121. اختر مجلداً واحداً أو عدة مجلدات، ثم نزّل فهارسها فقط.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: _preparing ? null : _retryPrepare,
+              icon: const Icon(Icons.download),
+              label: Text(_preparing ? 'جارٍ التنزيل…' : 'تنزيل فهارس المجلدات المحددة'),
+            ),
+            if (_message != null) ...[
+              const SizedBox(height: 8),
+              Text(_message!, textAlign: TextAlign.center),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -471,8 +460,23 @@ class _SearchScreenState extends State<SearchScreen> {
 
             // ---- إعدادات خاصة بـ «بحث بالكلمات» فقط ----
             if (_mode == _Mode.words) ...[
-              // ملاحظة: خيار البحث الأونلاين مخفي مؤقتاً حتى يتم توفير مصدر إلكتروني موثوق.
-              // البحث يعمل حالياً عبر قاعدة البيانات المحلية (أوفلاين) فقط.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                child: SegmentedButton<_SearchSource>(
+                  segments: const [
+                    ButtonSegment(value: _SearchSource.online,
+                      label: Text('عبر الإنترنت'), icon: Icon(Icons.cloud_outlined)),
+                    ButtonSegment(value: _SearchSource.offline,
+                      label: Text('دون إنترنت'), icon: Icon(Icons.offline_pin_outlined)),
+                  ],
+                  selected: {_source},
+                  onSelectionChanged: (set) => setState(() {
+                    _source = set.first;
+                    _hits = [];
+                    _message = null;
+                  }),
+                ),
+              ),
 
               // اختيار المجلدات: جميع / واحد / متعدد
               Padding(
@@ -627,7 +631,8 @@ class _SearchScreenState extends State<SearchScreen> {
             if (_searching || _openingBook) const LinearProgressIndicator(),
 
             Expanded(
-              child: (_preparing || _preparingError) && _mode == _Mode.words
+              child: _mode == _Mode.words && _source == _SearchSource.offline &&
+                      (_preparing || (_offlineAvailable.isEmpty && _message == null))
                   ? _preparingBody()
                   : _hits.isNotEmpty
                       ? ListView.separated(

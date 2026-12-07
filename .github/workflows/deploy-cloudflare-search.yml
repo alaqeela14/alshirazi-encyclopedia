@@ -21,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     env:
-      CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -137,8 +137,8 @@ jobs:
 
       - name: Publish Worker URL as repository variable
         env:
-          GH_TOKEN: \${{ github.token }}
-          WORKER_URL: \${{ steps.deploy.outputs.url }}
+          GH_TOKEN: ${{ github.token }}
+          WORKER_URL: ${{ steps.deploy.outputs.url }}
         run: |
           set -euo pipefail
           body=$(jq -n --arg value "$WORKER_URL" '{name:"FIQH_SEARCH_API_URL",value:$value}')
@@ -156,4 +156,4 @@ jobs:
           fi
 
       - name: Verify deployed search endpoint
-        run: curl --fail --silent --show-error "\${{ steps.deploy.outputs.url }}/health"
+        run: curl --fail --silent --show-error "${{ steps.deploy.outputs.url }}/health"

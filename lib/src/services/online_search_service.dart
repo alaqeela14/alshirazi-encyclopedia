@@ -14,7 +14,7 @@ class OnlineSearchService {
     if (_baseUrl.isEmpty) {
       throw StateError('لم يتم نشر خادم البحث بعد أو لم يُربط عنوانه بنسخة التطبيق.');
     }
-    final baseUrl = _baseUrl.replaceFirst(RegExp(r'/+
+    final baseUrl = _baseUrl.replaceFirst(RegExp(r'/+$'), '');
     final params = <String, String>{
       'q': query,
       'type': phrase ? 'phrase' : 'words',

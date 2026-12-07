@@ -4,7 +4,7 @@ name: android
 
 on:
   push:
-    branches: [main, feature/full-search-and-epub]
+    branches: [main, feature/full-search-and-epub, feature/hybrid-search]
   workflow_dispatch:
 
 permissions:

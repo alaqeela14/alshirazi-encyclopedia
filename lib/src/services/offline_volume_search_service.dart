@@ -29,7 +29,7 @@ class OfflineVolumeSearchService {
     final result = <int>{};
     await for (final entity in dir.list()) {
       if (entity is! File) continue;
-      final match = RegExp(r'^Alfiqh_([0-9]+)[.]sqlite(p.basename(entity.path));
+      final match = RegExp(r'^Alfiqh_([0-9]+)[.]sqlite$').firstMatch(p.basename(entity.path));
       if (match != null) result.add(int.parse(match.group(1)!));
     }
     return result;
@@ -42,7 +42,7 @@ class OfflineVolumeSearchService {
     final temp = File('${target.path}.tmp');
     if (await temp.exists()) await temp.delete();
 
-    final baseUrl = _baseUrl.replaceFirst(RegExp(r'/+
+    final baseUrl = _baseUrl.replaceFirst(RegExp(r'/+$'), '');
     final uri = Uri.parse('$baseUrl/api/offline/$volume');
     final response = await http.get(uri).timeout(const Duration(minutes: 3));
     if (response.statusCode != 200) {

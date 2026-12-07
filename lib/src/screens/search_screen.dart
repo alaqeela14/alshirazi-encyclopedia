@@ -15,7 +15,7 @@ import 'reader_screen.dart' as pdf;
 
 enum _Mode { names, words, page, number }
 
-/// مصدر البحث لخيار «بحث بالكلمات».
+/// مصدر البحث لخيار «بحث بالكلمات»: كامل عبر الشبكة أو فهارس مجلدات محلية.
 enum _SearchSource { offline, online }
 
 /// اختيار المجلدات للبحث.

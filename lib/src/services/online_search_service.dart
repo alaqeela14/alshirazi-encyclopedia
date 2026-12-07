@@ -10,7 +10,25 @@ class OnlineSearchService {
     if (_baseUrl.isEmpty) throw StateError('لم يتم نشر خادم البحث بعد أو لم يُربط عنوانه بنسخة التطبيق.');
     final params = <String, String>{'q': query, 'type': phrase ? 'phrase' : 'words', 'limit': '$limit'};
     if (volumeNumbers != null && volumeNumbers.isNotEmpty) params['volumes'] = volumeNumbers.join(',');
-    final uri = Uri.parse('$_baseUrl/api/search').replace(queryParameters: params);
+    final uri = Uri.parse('${_baseUrl.replaceFirst(RegExp(r'/+.replace(queryParameters: params);
+    final response = await http.get(uri).timeout(const Duration(seconds: 45));
+    if (response.statusCode != 200) throw Exception('خادم البحث أعاد رمز ${response.statusCode}');
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final items = decoded['items'] as List<dynamic>? ?? const [];
+    return items.map((item) {
+      final row = item as Map<String, dynamic>;
+      return SearchHit(
+        bookId: (row['bookId'] as num).toInt(),
+        title: row['title'] as String,
+        epubFile: row['epubFile'] as String,
+        pageNumber: (row['pageNumber'] as num).toInt(),
+        excerpt: row['excerpt'] as String? ?? '',
+        matchedTerms: (row['matchedTerms'] as List<dynamic>? ?? const []).cast<String>(),
+      );
+    }).toList(growable: false);
+  }
+}
+), '')}/api/search').replace(queryParameters: params);
     final response = await http.get(uri).timeout(const Duration(seconds: 45));
     if (response.statusCode != 200) throw Exception('خادم البحث أعاد رمز ${response.statusCode}');
     final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;

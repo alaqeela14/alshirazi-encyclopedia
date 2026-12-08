@@ -227,6 +227,22 @@ class SearchIndexService {
     return file.path;
   }
 
+  /// تنزيل/فتح ملف EPUB مستقلاً عن وجود قاعدة البحث المحلية.
+  static Future<String> ensureEpubStandalone(String fileName) async {
+    final safeName = p.basename(fileName);
+    if (safeName != fileName || !RegExp(r'^Alfiqh_[0-9]+[.]epub$').hasMatch(safeName)) {
+      throw const FormatException('اسم ملف الكتاب غير صالح');
+    }
+    final documents = await getApplicationDocumentsDirectory();
+    final directory = Directory(p.join(documents.path, 'fiqh-library'));
+    await directory.create(recursive: true);
+    final file = File(p.join(directory.path, safeName));
+    if (!await file.exists() || await file.length() == 0) {
+      await _downloadEpub(safeName, file);
+    }
+    return file.path;
+  }
+
   static Future<void> _downloadEpub(String fileName, File file) async {
     final url =
         'https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-search-data-v1/$fileName';

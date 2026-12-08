@@ -4,7 +4,7 @@ name: android
 
 on:
   push:
-    branches: [main, feature/full-search-and-epub]
+    branches: [main, feature/full-search-and-epub, feature/hybrid-search]
   workflow_dispatch:
 
 permissions:
@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: android-release-build-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -171,10 +171,10 @@ jobs:
         continue-on-error: true
 
       - name: Build release APK
-        run: flutter build apk --release --split-per-abi
+        run: flutter build apk --release --split-per-abi --dart-define=FIQH_SEARCH_API_URL=${{ vars.FIQH_SEARCH_API_URL }}
 
       - name: Build app bundle
-        run: flutter build appbundle --release
+        run: flutter build appbundle --release --dart-define=FIQH_SEARCH_API_URL=${{ vars.FIQH_SEARCH_API_URL }}
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4

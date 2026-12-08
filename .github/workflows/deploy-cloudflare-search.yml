@@ -118,7 +118,28 @@ jobs:
           set -euo pipefail
           for file in build/cloudflare/export/sql/*.sql; do
             echo "Importing $file"
-            npx wrangler d1 execute fiqh-search-prod --remote --file="$file" --config=cloudflare/wrangler.generated.toml
+            attempt=1
+            max_attempts=5
+            while true; do
+              set +e
+              npx wrangler d1 execute fiqh-search-prod --remote --file="$file" --config=cloudflare/wrangler.generated.toml 2>&1 | tee build/cloudflare/import.log
+              status=${PIPESTATUS[0]}
+              set -e
+              if [ "$status" -eq 0 ]; then
+                break
+              fi
+              # Cloudflare's R2 upload layer can return transient InternalError
+              # before the SQL file is executed. Retry only that safe pre-execution failure.
+              if grep -Eqi 'File could not be uploaded|<Code>InternalError</Code>' build/cloudflare/import.log && [ "$attempt" -lt "$max_attempts" ]; then
+                delay=$((attempt * 15))
+                echo "::warning::Transient Cloudflare upload error for $file (attempt $attempt/$max_attempts). Retrying in ${delay}s."
+                sleep "$delay"
+                attempt=$((attempt + 1))
+                continue
+              fi
+              echo "::error::D1 import failed for $file (exit $status); see import log above."
+              exit "$status"
+            done
           done
 
       - name: Publish compressed offline indexes as GitHub Release assets

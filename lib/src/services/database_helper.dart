@@ -185,19 +185,17 @@ class DatabaseHelper {
         'assets/fiqh-library/search-index-manifest.json',
       );
       final manifest = jsonDecode(manifestText) as Map<String, dynamic>;
-      final expectedBytes = manifest['totalBytes'] as int;
-      final pieces = (manifest['pieces'] as List).cast<Map<String, dynamic>>();
+      final expectedBytes = manifest['size'] as int;
+      final parts = (manifest['parts'] as List<dynamic>).cast<String>();
 
       final temporary = File('$path.tmp');
       if (await temporary.exists()) await temporary.delete();
 
       final output = temporary.openWrite();
       try {
-        for (final piece in pieces) {
-          final assetName = piece['asset'] as String;
-          final pieceLength = piece['length'] as int;
-          final data = await rootBundle.load('assets/fiqh-library/$assetName');
-          output.add(data.buffer.asUint8List(data.offsetInBytes, pieceLength));
+        for (final partName in parts) {
+          final data = await rootBundle.load('assets/fiqh-library/$partName');
+          output.add(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
         }
         await output.flush();
       } finally {

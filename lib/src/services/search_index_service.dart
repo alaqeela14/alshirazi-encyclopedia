@@ -87,9 +87,9 @@ class SearchIndexService {
     if (normalized.isEmpty) return const [];
 
     final generation = _beginGeneration();
-    final useFts5 = DatabaseHelper.isFts5Available;
+    final useFtsIndex = DatabaseHelper.isFts5Available;
 
-    // بناء شروط SQL بناءً على توفر FTS5
+    // بناء شروط SQL بناءً على توفر جدول البحث الكامل
     final terms = phrase
         ? [normalized]
         : normalized
@@ -104,9 +104,9 @@ class SearchIndexService {
     late final List<Map<String, Object?>> rows;
 
 
-    if (useFts5) {
-      // استخدام FTS5 للبحث السريع (External Content)
-      // استعلام FTS5 يُطابق على عمود text (tokenized by unicode61)
+    if (useFtsIndex) {
+      // استخدام جدول FTS المتوافق مع SQLite على Android.
+      // لا نستخدم bm25 لأن قاعدة البناء الحالية تستخدم FTS4.
       final ftsQuery = terms
           .map((term) => '"$term"')
           .join(' ');
@@ -124,12 +124,12 @@ class SearchIndexService {
 
       rows = await _db.rawQuery('''
         SELECT s.book_id, b.title, b.epub_file, s.page_number,
-               s.text
+               s.text, s.normalized
         FROM search_fts
         JOIN search_index s ON s.rowid = search_fts.rowid
         JOIN books b ON b.book_id = s.book_id
         WHERE $whereClause
-        ORDER BY bm25(search_fts), s.book_id, s.page_number
+        ORDER BY s.book_id, s.page_number
         LIMIT ?
       ''', [...args, limit]);
     } else {

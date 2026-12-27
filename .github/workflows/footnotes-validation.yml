@@ -155,14 +155,14 @@ jobs:
           if fts_rows != index_rows:
               raise SystemExit(f"FTS4 row mismatch: {fts_rows} != {index_rows}")
           sample = db.execute("SELECT normalized FROM search_index WHERE normalized <> '' LIMIT 1").fetchone()
-          token = re.findall(r"[\\w]+", sample[0])[0] if sample else None
+          token = re.findall(r"[\w]+", sample[0])[0] if sample else None
           if not token or not db.execute("SELECT rowid FROM search_fts WHERE search_fts MATCH ? LIMIT 1", ('"' + token + '"',)).fetchone():
               raise SystemExit("FTS4 Arabic search smoke test failed")
           db.execute("PRAGMA optimize")
           db.close()
           print(f"Validated 121 EPUBs, {notes} searchable footnotes, {index_rows} FTS4 rows")
           PY
-          split -b 16m --numeric-suffixes=1 --suffix-length=3 \\
+          split -b 16m --numeric-suffixes=1 --suffix-length=3 \
             "$LIB/search-index.sqlite" "$LIB/search-index.part"
           python - <<'PY'
           import json
@@ -205,8 +205,8 @@ jobs:
         run: |
           MANIFEST=android/app/src/main/AndroidManifest.xml
           sed -i 's/android:label="[^"]*"/android:label="موسوعة الفقه"/' "$MANIFEST"
-          grep -q 'android.permission.INTERNET' "$MANIFEST" || \\
-            sed -i '/<application/i\\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
+          grep -q 'android.permission.INTERNET' "$MANIFEST" || \
+            sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
 
       - name: Verify existing app features
         run: |

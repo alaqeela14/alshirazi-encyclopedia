@@ -1,0 +1,97 @@
+name: Validate two-volume search demo
+
+on:
+  push:
+    branches: [demo/two-volume-validation]
+    paths:
+      - '.github/workflows/demo-two-volumes.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: alaqeela14/alshirazi-encyclopedia
+          ref: feature/epub-search-foundation
+          path: builder
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install LibreOffice and conversion dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libreoffice-writer
+          python -m pip install -r builder/scripts/requirements.txt
+      - name: Download original Word files for volumes 1 and 2
+        run: |
+          mkdir -p demo-input demo-output
+          for i in 1 2; do
+            curl --fail --location --retry 4 \
+              "https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-encyclopedia-v1.0/Alfiqh_${i}.doc" \
+              --output "demo-input/Alfiqh_${i}.doc"
+          done
+      - name: Prepare official book titles
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          volumes = json.loads(Path('assets/volumes.json').read_text(encoding='utf-8'))
+          titles = {f"Alfiqh_{v['number']}.doc": v['title'] for v in volumes if v['number'] in (1, 2)}
+          Path('demo-titles.json').write_text(json.dumps(titles, ensure_ascii=False), encoding='utf-8')
+          PY
+      - name: Convert Word files and build the demo EPUBs and SQLite database
+        run: |
+          python builder/scripts/build_library.py --input demo-input --output demo-output --titles demo-titles.json
+      - name: Validate extracted text, page segments, and offline full-text search
+        run: |
+          python - <<'PY'
+          import json, re, sqlite3
+          from pathlib import Path
+          report = json.loads(Path('demo-output/build-report.json').read_text(encoding='utf-8'))
+          if report['files_seen'] != 2 or report['errors']:
+              raise SystemExit(f"Word conversion failed: {report}")
+          db_path = Path('demo-output/search-index.sqlite')
+          db = sqlite3.connect(db_path)
+          check = db.execute('PRAGMA integrity_check').fetchone()[0]
+          if check != 'ok':
+              raise SystemExit(f"SQLite integrity check failed: {check}")
+          db.execute("CREATE VIRTUAL TABLE search_fts USING fts4(normalized, tokenize=unicode61)")
+          db.execute("INSERT INTO search_fts(rowid, normalized) SELECT rowid, normalized FROM search_index")
+          db.commit()
+          books = db.execute('SELECT COUNT(*) FROM books').fetchone()[0]
+          indexed = db.execute("SELECT COUNT(DISTINCT book_id) FROM search_index WHERE text <> ''").fetchone()[0]
+          pages = db.execute("SELECT COUNT(*) FROM search_index WHERE text <> ''").fetchone()[0]
+          if books != 2 or indexed != 2 or pages < 2:
+              raise SystemExit(f"Unexpected totals: books={books}, indexed={indexed}, pages={pages}")
+          sample = db.execute("SELECT normalized FROM search_index WHERE normalized <> '' LIMIT 1").fetchone()
+          tokens = re.findall(r"[\w]+", sample[0]) if sample else []
+          if not tokens:
+              raise SystemExit('No searchable text extracted from Word files')
+          matches = db.execute("SELECT COUNT(*) FROM search_fts WHERE search_fts MATCH ?", ('"' + tokens[0] + '"',)).fetchone()[0]
+          if matches < 1:
+              raise SystemExit('FTS smoke test returned no results')
+          print(f"DEMO OK: {books} books, {pages} page segments, {matches} offline matches")
+          print(f"SQLite size: {db_path.stat().st_size} bytes")
+          db.close()
+          epubs = sorted(Path('demo-output').glob('Alfiqh_*.epub'))
+          if len(epubs) != 2:
+              raise SystemExit(f"Expected 2 EPUB files, found {len(epubs)}")
+          print("EPUB files:", ', '.join(p.name for p in epubs))
+          PY
+      - name: Upload two-volume demo artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fiqh-two-volume-search-demo
+          path: |
+            demo-output/search-index.sqlite
+            demo-output/Alfiqh_*.epub
+            demo-output/build-report.json
+          if-no-files-found: error
+          retention-days: 30

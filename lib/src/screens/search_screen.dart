@@ -632,25 +632,48 @@ class _SearchScreenState extends State<SearchScreen> {
                           itemBuilder: (_, i) {
                             final h = _hits[i];
                             return ListTile(
+                              leading: Icon(
+                                h.contentType == 'footnote'
+                                    ? Icons.sticky_note_2_outlined
+                                    : Icons.menu_book_outlined,
+                                color: h.contentType == 'footnote'
+                                    ? Theme.of(context).colorScheme.secondary
+                                    : Theme.of(context).colorScheme.primary,
+                              ),
                               title: Text(
                                 h.title,
                                 style: const TextStyle(
                                     fontWeight: FontWeight.bold),
                               ),
-                              subtitle: RichText(
-                                text: TextSpan(
-                                  style: DefaultTextStyle.of(context)
-                                      .style
-                                      .copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant),
-                                  children: _highlightExcerpt(
-                                    h.excerpt,
-                                    h.matchedTerms),
-                                ),
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (h.contentType == 'footnote')
+                                    Text(
+                                      'حاشية رقم ${h.footnoteNumber ?? ''}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: Theme.of(context).colorScheme.secondary,
+                                      ),
+                                    ),
+                                  RichText(
+                                    text: TextSpan(
+                                      style: DefaultTextStyle.of(context)
+                                          .style
+                                          .copyWith(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurfaceVariant),
+                                      children: _highlightExcerpt(
+                                        h.excerpt,
+                                        h.matchedTerms),
+                                    ),
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
                               ),
                               trailing: Text('ص ${h.pageNumber}'),
                               onTap:

@@ -29,13 +29,13 @@ void main() {
     // asynchronously and the refresh indicator may keep scheduled frames alive.
     await tester.pump();
 
-    // The Arabic title is now part of the logo image in the app bar,
-    // so verify the logo asset instead of looking for a duplicate text title.
+    // The current app bar uses app_header.jpg as its header image.
+    // Verify the actual asset used by LibraryScreen.
     expect(
       find.byWidgetPredicate((widget) =>
           widget is Image &&
           widget.image is AssetImage &&
-          (widget.image as AssetImage).assetName == 'assets/fiqh_logo.webp'),
+          (widget.image as AssetImage).assetName == 'app_header.jpg'),
       findsOneWidget,
     );
     expect(find.text('تحميل جميع الكتب'), findsOneWidget);

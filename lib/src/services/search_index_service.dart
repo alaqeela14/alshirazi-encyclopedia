@@ -15,6 +15,9 @@ class SearchHit {
     required this.pageNumber,
     required this.excerpt,
     required this.matchedTerms,
+    this.contentType = 'body',
+    this.footnoteNumber,
+    this.anchor,
   });
 
   final int bookId;
@@ -24,6 +27,10 @@ class SearchHit {
   final String excerpt;
   /// الكلمات التي تطابقت فعليًا في هذه النتيجة (للتمييز في الواجهة).
   final List<String> matchedTerms;
+  /// body أو footnote.
+  final String contentType;
+  final int? footnoteNumber;
+  final String? anchor;
 }
 
 /// محرك بحث كامل في النص لجميع المجلدات الـ121.
@@ -124,7 +131,7 @@ class SearchIndexService {
 
       rows = await _db.rawQuery('''
         SELECT s.book_id, b.title, b.epub_file, s.page_number,
-               s.text, s.normalized
+               s.text, s.normalized, s.content_type, s.footnote_number, s.anchor
         FROM search_fts
         JOIN search_index s ON s.rowid = search_fts.rowid
         JOIN books b ON b.book_id = s.book_id
@@ -149,7 +156,7 @@ class SearchIndexService {
 
       rows = await _db.rawQuery('''
         SELECT s.book_id, b.title, b.epub_file, s.page_number,
-               s.text, s.normalized
+               s.text, s.normalized, s.content_type, s.footnote_number, s.anchor
         FROM search_index s
         JOIN books b ON b.book_id = s.book_id
         WHERE $whereClause
@@ -193,6 +200,11 @@ class SearchIndexService {
         pageNumber: int.parse(r['page_number'].toString()),
         excerpt: excerpt,
         matchedTerms: foundTerms,
+        contentType: r['content_type'] as String? ?? 'body',
+        footnoteNumber: r['footnote_number'] == null
+            ? null
+            : int.tryParse(r['footnote_number'].toString()),
+        anchor: r['anchor'] as String?,
       );
     }).toList(growable: false);
   }

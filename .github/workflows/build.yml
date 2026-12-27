@@ -4,7 +4,7 @@ name: android
 
 on:
   push:
-    branches: [main]
+    branches: [feature/full-library-apk-validation]
   workflow_dispatch:
 
 permissions:
@@ -92,7 +92,7 @@ jobs:
               ('"' + tokens[0].replace('"', '""') + '"',)
           ).fetchone()
           if not test:
-              raise SystemExit("FTS5 Arabic search validation failed")
+              raise SystemExit("FTS4 Arabic search validation failed")
 
           db.execute("PRAGMA optimize")
           db.close()

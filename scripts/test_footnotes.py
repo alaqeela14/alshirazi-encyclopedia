@@ -13,11 +13,11 @@ from docx.oxml.ns import qn
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_library import extract_pages, build_epub
 
-FOOTNOTES_XML = b'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+FOOTNOTES_XML = '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>
   <w:footnote w:id="1"><w:p><w:r><w:t>هذه حاشية اختبارية محفوظة.</w:t></w:r></w:p></w:footnote>
-</w:footnotes>'''
+</w:footnotes>'''.encode("utf-8")
 
 class FootnotePreservationTest(unittest.TestCase):
     def test_docx_footnote_survives_epub_conversion(self):

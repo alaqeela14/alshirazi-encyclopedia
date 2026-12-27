@@ -209,7 +209,7 @@ def main():
             epub_path = build_epub(number, pages, title, args.output)
             db.execute("INSERT INTO books VALUES(?,?,?,?)", (number, title, epub_path.name, src.name))
             for page_no, blocks in enumerate(pages, 1):
-                body = " ".join(text for tag, text in blocks if tag != "footnote")
+                body = " ".join(FN_TOKEN.sub("", text) for tag, text in blocks if tag != "footnote")
                 if body.strip():
                     db.execute(
                         "INSERT INTO search_index(text,normalized,book_id,page_number,content_type,footnote_number,anchor) VALUES(?,?,?,?,?,?,?)",
@@ -229,6 +229,9 @@ def main():
         except Exception as exc:
             errors.append(f"{src.name}: {exc}")
             print(f"ERROR {src.name}: {exc}")
+    # External-content FTS5 tables need an explicit rebuild after bulk inserts.
+    db.execute("INSERT INTO search_fts(search_fts) VALUES ('rebuild')")
+    db.commit()
     db.close()
     (args.output / "build-report.json").write_text(
         json.dumps({"files_seen": len(files), "errors": errors}, ensure_ascii=False, indent=2),

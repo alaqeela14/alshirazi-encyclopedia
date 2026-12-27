@@ -78,8 +78,8 @@ jobs:
           for i in $(seq 1 121); do
             if [ "$i" = "116" ]; then ext="docx"; else ext="doc"; fi
             curl --fail --location --retry 4 --retry-delay 2 \
-              "https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-encyclopedia-v1.0/Alfiqh_\${i}.\${ext}" \
-              --output "source-word/Alfiqh_\${i}.\${ext}"
+              "https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-encyclopedia-v1.0/Alfiqh_${i}.${ext}" \
+              --output "source-word/Alfiqh_${i}.${ext}"
           done
           test "$(find source-word -maxdepth 1 -type f | wc -l)" -eq 121
 

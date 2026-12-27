@@ -32,3 +32,21 @@ jobs:
       - name: Check Python syntax
         if: always()
         run: python -m py_compile scripts/build_library.py scripts/test_footnotes.py
+
+  flutter-analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Resolve Flutter packages
+        run: flutter pub get
+
+      - name: Analyze updated Flutter search and reader code
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings

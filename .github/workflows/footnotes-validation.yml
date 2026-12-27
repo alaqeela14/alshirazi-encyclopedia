@@ -50,3 +50,69 @@ jobs:
 
       - name: Analyze updated Flutter search and reader code
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+
+  rebuild-footnote-library:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install LibreOffice and converter dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libreoffice-writer
+          python -m pip install --upgrade pip
+          pip install -r scripts/requirements.txt
+
+      - name: Download the original 121 Word volumes
+        run: |
+          set -euo pipefail
+          mkdir -p source-word
+          for i in $(seq 1 121); do
+            if [ "$i" = "116" ]; then ext="docx"; else ext="doc"; fi
+            curl --fail --location --retry 4 --retry-delay 2 \
+              "https://github.com/alaqeela14/alshirazi-encyclopedia/releases/download/fiqh-encyclopedia-v1.0/Alfiqh_\${i}.\${ext}" \
+              --output "source-word/Alfiqh_\${i}.\${ext}"
+          done
+          test "$(find source-word -maxdepth 1 -type f | wc -l)" -eq 121
+
+      - name: Rebuild EPUBs and footnote-aware SQLite index
+        run: |
+          python scripts/build_library.py --input source-word --output rebuilt-library
+
+      - name: Validate all volumes and footnote index
+        run: |
+          python - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          root = Path("rebuilt-library")
+          db = sqlite3.connect(root / "search-index.sqlite")
+          books = db.execute("SELECT COUNT(*) FROM books").fetchone()[0]
+          indexed = db.execute("SELECT COUNT(DISTINCT book_id) FROM search_index").fetchone()[0]
+          epubs = list(root.glob("Alfiqh_*.epub"))
+          notes = db.execute("SELECT COUNT(*) FROM search_index WHERE content_type='footnote'").fetchone()[0]
+          if books != 121 or indexed != 121 or len(epubs) != 121:
+              raise SystemExit(f"Incomplete library: books={books}, indexed={indexed}, EPUBs={len(epubs)}")
+          if notes < 1:
+              raise SystemExit("No footnote records were extracted from the original Word volumes")
+          print(f"Validated: {books} books, {len(epubs)} EPUBs, {notes} searchable footnotes")
+          db.close()
+          PY
+
+      - name: Upload rebuilt library for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: footnotes-preserved-library
+          path: |
+            rebuilt-library/Alfiqh_*.epub
+            rebuilt-library/search-index.sqlite
+            rebuilt-library/build-report.json
+          if-no-files-found: error
+          retention-days: 14

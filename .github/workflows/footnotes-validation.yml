@@ -30,4 +30,5 @@ jobs:
         run: python -m unittest scripts/test_footnotes.py -v
 
       - name: Check Python syntax
+        if: always()
         run: python -m py_compile scripts/build_library.py scripts/test_footnotes.py

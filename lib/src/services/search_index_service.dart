@@ -38,10 +38,11 @@ class SearchHit {
 /// يعمل على جدول `search_index` مباشرة (أعمدة: text, normalized, book_id, page_number, anchor)
 /// دون الاعتماد على جدول FTS افتراضي، لضمان التوافق مع قاعدة البيانات المنشورة.
 class SearchIndexService {
-  SearchIndexService._(this._db, this.libraryDirectory);
+  SearchIndexService._(this._db, this.libraryDirectory, this._hasFootnoteColumns);
 
   final Database _db;
   final Directory libraryDirectory;
+  final bool _hasFootnoteColumns;
 
   /// عداد جيل الاستعلام: يُزاد مع كل بحث جديد لمنع ظهور نتائج استعلام سابق
   /// بعد كتابة استعلام أحدث (يمنع إظهار نتائج قديمة في واجهة المستخدم).
@@ -57,7 +58,12 @@ class SearchIndexService {
       p.join(documents.path, 'fiqh-library'),
     );
     await libraryDirectory.create(recursive: true);
-    return SearchIndexService._(db, libraryDirectory);
+    final columns = await db.rawQuery('PRAGMA table_info(search_index)');
+    final names = columns.map((row) => row['name'] as String).toSet();
+    final hasFootnoteColumns = names.containsAll(
+      {'content_type', 'footnote_number', 'anchor'},
+    );
+    return SearchIndexService._(db, libraryDirectory, hasFootnoteColumns);
   }
 
   static String normalizeArabic(String value) {
@@ -109,6 +115,9 @@ class SearchIndexService {
     final whereClauses = <String>[];
     final args = <Object?>[];
     late final List<Map<String, Object?>> rows;
+    final footnoteSelect = _hasFootnoteColumns
+        ? 's.content_type, s.footnote_number, s.anchor'
+        : "'body' AS content_type, NULL AS footnote_number, NULL AS anchor";
 
 
     if (useFtsIndex) {
@@ -131,7 +140,7 @@ class SearchIndexService {
 
       rows = await _db.rawQuery('''
         SELECT s.book_id, b.title, b.epub_file, s.page_number,
-               s.text, s.normalized, s.content_type, s.footnote_number, s.anchor
+               s.text, s.normalized, $footnoteSelect
         FROM search_fts
         JOIN search_index s ON s.rowid = search_fts.rowid
         JOIN books b ON b.book_id = s.book_id

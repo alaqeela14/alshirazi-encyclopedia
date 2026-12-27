@@ -39,3 +39,14 @@ The converter currently treats explicit Word page breaks as page segments. These
 ## No production release yet
 
 This audit is not a completed implementation. The branch is isolated; main has not been changed. No claim is made that the 121 EPUB files or the published SQLite database currently preserve footnotes.
+
+
+## Implementation started on fix/footnotes-preservation
+
+- Added Word `word/footnotes.xml` extraction and reads `w:footnoteReference` nodes from body paragraphs, including paragraphs inside tables.
+- EPUB output now emits linked footnote markers, footnote blocks, and return links on the same source page segment.
+- The generated SQLite `search_index` now has `content_type`, `footnote_number`, and `anchor` fields, with separate searchable rows for note text.
+- SearchHit and the results list now identify footnote matches separately. Older databases remain readable; they continue to show body-only hits until rebuilt.
+- Added a synthetic DOCX fixture test and a dedicated GitHub Actions validation workflow.
+
+This is an implementation in progress, not yet a verified production rebuild. The currently published 121 EPUBs and SQLite index have not been regenerated from all original Word files. The existing Android build workflow also transforms the search FTS table to FTS4, so the rebuilt database must be validated against that final schema before an APK is produced. Footnote page placement remains tied to explicit Word page breaks and requires PDF comparison.
